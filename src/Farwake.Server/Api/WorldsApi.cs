@@ -162,8 +162,13 @@ public static partial class WorldsApi
         });
 
         // Public turning points only: who took what, and who won.
-        world.MapGet("/history", async (string id, Db db) => Json(await db.Ledger.Where(l => l.WorldId == id && (l.Kind == "transfer" || l.Kind == "victory" || l.Kind == "join"))
-            .OrderByDescending(l => l.Id).Take(200).Select(l => new { l.Id, l.AtMs, l.Kind, l.SiteId, l.Text }).ToListAsync()));
+        world.MapGet("/history", async (string id, Db db) =>
+        {
+            // A restored sandbox starts its story again. The earlier rows stay in the ledger for audit.
+            var since = await db.Ledger.Where(l => l.WorldId == id && l.Kind == "restored").MaxAsync(l => (long?)l.Id) ?? 0;
+            return Json(await db.Ledger.Where(l => l.WorldId == id && l.Id > since && (l.Kind == "transfer" || l.Kind == "victory" || l.Kind == "join"))
+                .OrderByDescending(l => l.Id).Take(200).Select(l => new { l.Id, l.AtMs, l.Kind, l.SiteId, l.Text }).ToListAsync());
+        });
 
         // ---- The host's own controls ----
 
@@ -217,13 +222,14 @@ public static partial class WorldsApi
                         // Versions only ever rise, so open browsers accept the restored position. Old reports keep their ids.
                         (fresh.Version, fresh.NextId) = (sim.S.Version + 1, Math.Max(fresh.NextId, sim.S.NextId));
                         host.Replace(fresh);
+                        tx.Ledger.Add(new LedgerRow { WorldId = id, AtMs = fresh.NowMs, Kind = "restored", Text = "The sandbox was returned to its opening position." });
                         host.SetClock(row, fresh.NowMs);
                         await tx.Notices.Where(n => n.WorldId == id).ExecuteDeleteAsync(ct);
                         await tx.ReportReaders.Where(n => n.WorldId == id).ExecuteDeleteAsync(ct);
                         break;
                     default: throw new RuleException("bad_action", "Unknown clock control.");
                 }
-                return new { ok = true, nowMs = sim.S.NowMs };
+                return new { ok = true, nowMs = host.NowOf() };
             }, ct));
         });
     }
