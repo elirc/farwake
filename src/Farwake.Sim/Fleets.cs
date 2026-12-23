@@ -334,13 +334,32 @@ public sealed partial class Simulation
     private void ScheduleDetection(Fleet f)
     {
         var target = S.Sites[f.TargetId];
+        if (target.Occupation is not null) Schedule(EventKind.Detection, Math.Max(Now, SightMs(f)), f.Id);
         if (target.OwnerId is null || target.Colony is null || !Hostile(f)) return;
         Schedule(EventKind.Detection, Math.Max(Now, DetectionMs(f, target)), f.Id);
     }
 
+    private long SightMs(Fleet f) => f.ArriveMs - B.OccupierSightMinutes * 60_000L;
+
+    /// <summary>Fleets already on their way when an occupation begins must still come into the occupier's view on time.</summary>
+    private void WatchApproaches(Site site)
+    {
+        foreach (var f in S.Fleets.Values.Where(f => f.TargetId == site.Id && f.State == FleetState.Outbound).ToList())
+        {
+            f.Sighted = false;
+            Schedule(EventKind.Detection, Math.Max(Now, SightMs(f)), f.Id);
+        }
+    }
+
     private void OnDetection(ScheduledEvent ev)
     {
-        if (S.Fleets.TryGetValue(ev.Ref, out var f)) TryDetect(f);
+        if (!S.Fleets.TryGetValue(ev.Ref, out var f) || f.State != FleetState.Outbound) return;
+        TryDetect(f);
+        var target = S.Sites[f.TargetId];
+        if (f.Sighted || target.Occupation is not { } o || SightMs(f) > Now || Friendly(o.OccupierId, f.OwnerId)) return;
+        f.Sighted = true;
+        foreach (var p in S.Players.Values.Where(p => Friendly(o.OccupierId, p.Id)))
+            Tell(p.Id, "threat", $"Ships are closing on {target.Name}, which {(p.Id == o.OccupierId ? "you are" : NameOf(o.OccupierId) + " is")} occupying. They arrive in {(f.ArriveMs - Now + 59_999) / 60_000} min.", target.Id, fleetId: f.Id);
     }
 
     private void TryDetect(Fleet f)

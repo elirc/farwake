@@ -130,6 +130,9 @@ Allies cannot attack each other: refused at launch, turned home on arrival. A jo
 against each other's colony.
 On leave or kick, in the same transaction: shared sight ends, support stationed between the former allies turns home, and fleets in flight to
 support them turn round now. **An SOS** names a site and deadline. A **pledge** is an intention. A **launched** fleet is a fact, shown separately with its ETA.
+`sos.pledge` without a `siteId` withdraws the pledge. The deadline is computed on every read: hostile arrival, else completion. Owner-side relief landing exactly on
+the deadline is in time. For an occupier facing an incoming fleet a tie is too late, because relief (41) lands before occupier support (42).
+Leaving an alliance is the one way out of a contested orbit; it costs the truce and the twelve hours.
 
 ## 12. Victory
 All three relays held by one player, or by members of one alliance, for 24 h. The clock pauses while any relay is occupied and resets if the

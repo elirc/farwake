@@ -181,6 +181,8 @@ public sealed class Fleet
     /// <summary>Where on Path a homeward leg starts, in thousandths. Only affects drawing.</summary>
     public int FromPermille { get; set; }
     public bool Detected { get; set; }
+    /// <summary>Whether whoever occupies the target has been told this fleet is coming.</summary>
+    public bool Sighted { get; set; }
     public string? SosId { get; set; }
 }
 

@@ -187,6 +187,21 @@ public class OccupationTests
         Assert.False(new Simulation(s).IsLastColony(s.Sites["M05"]));
     }
 
+    [Theory]
+    [InlineData(5, 25, 5, 35)] // sighted thirty minutes out
+    [InlineData(4, 51, 5, 20)] // already closer than that when the occupation begins
+    public void Occupiers_and_their_allies_are_told_when_relief_comes_into_view(int leaveH, int leaveM, int seenH, int seenM)
+    {
+        var p = new Play(CinderCrossing());
+        p.Launch(SeatA, "O06", "M05", "conquest", new { raider = 10, interceptor = 6, anchor = 1 });
+        p.To(leaveH, leaveM).Launch(SeatC, "M09", "M05", "reinforce", new { raider = 14 });
+        p.To(Play.At(seenH, seenM) - 1);
+        Assert.DoesNotContain(p.Notices, n => n.Kind == "threat" && n.PlayerId == SeatA);
+        p.To(seenH, seenM);
+        Assert.Equal([SeatA, SeatB], p.Notices.Where(n => n.Kind == "threat").Select(n => n.PlayerId).Order());
+        Assert.Single(p.Sim.ViewFor(SeatB).Threats);
+    }
+
     [Fact]
     public void A_rival_claimant_must_beat_the_occupiers_and_starts_from_zero()
     {

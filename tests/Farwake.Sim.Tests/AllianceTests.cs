@@ -389,7 +389,7 @@ public class AllianceTests
         s.Sites["M05"].Colony!.Levels[Structure.Sensor] = 1;
         var p = new Play(s);
         p.Launch(SeatA, "O06", "M05", "conquest", new { raider = 10, interceptor = 6, anchor = 1 });
-        p.Must(SeatC, "sos.raise", new { siteId = "M05" });
+        p.To(4, 50).Must(SeatC, "sos.raise", new { siteId = "M05" });
         long Deadline() => Seen(p, SeatD)!.Sos.Single().DeadlineMs;
         Assert.Equal(Play.At(5, 20), Deadline());
         p.To(5, 20);
@@ -413,7 +413,7 @@ public class AllianceTests
         p.Must(SeatB, "sos.pledge", new { sosId = sos, siteId = "I01", etaMs = Play.At(6, 0) });
         p.Must(SeatB, "sos.pledge", new { sosId = sos, siteId = "I01", etaMs = Play.At(5, 50) });
         Assert.Equal(Play.At(5, 50), Seen(p, SeatA)!.Sos.Single().Pledges.Single().EtaMs);
-        Assert.Empty(p.S.Fleets.Values.Where(f => f.OwnerId == SeatB));
+        Assert.DoesNotContain(p.S.Fleets.Values, f => f.OwnerId == SeatB);
         var f = p.Launch(SeatB, "I01", "M05", "reinforce", new { interceptor = 12 }, side: "occupier");
         Assert.Equal(sos, p.S.Fleets[f].SosId);
         Assert.Empty(Seen(p, SeatA)!.Sos.Single().Pledges);
@@ -444,7 +444,7 @@ public class AllianceTests
         Assert.Equal((200, "line 5", "line 204"), (Lantern(p).Channel.Count, Lantern(p).Channel[0].Text, Lantern(p).Channel[^1].Text));
 
         foreach (var site in p.S.Sites.Keys.Take(35)) p.Must(SeatB, "alliance.ping", new { siteId = site, kind = "watch" });
-        p.Must(SeatB, "alliance.ping", new { siteId = "I20".Replace("20", "10"), kind = "strike", note = "here" });
+        p.Must(SeatB, "alliance.ping", new { siteId = "I10", kind = "strike", note = "here" });
         Assert.Equal(30, Lantern(p).Pings.Count);
         Assert.Equal("bad_ping", p.Do(SeatB, "alliance.ping", new { siteId = "I10", kind = "<img>" }).Code);
         Assert.Equal("bad_time", p.Do(SeatA, "alliance.rally", new { siteId = "I10", arriveByMs = p.S.NowMs }).Code);

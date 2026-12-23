@@ -165,6 +165,7 @@ public sealed partial class Simulation
         };
         foreach (var x in alive) { x.State = FleetState.Occupying; x.Side = Side.Occupier; x.Mission = x.OwnerId == lead.OwnerId ? Mission.Conquest : Mission.Reinforce; }
         RunClock(target);
+        WatchApproaches(target);
         var ends = ProjectOccupationEnd(target);
         var report = PublishBattle(last! with
         {

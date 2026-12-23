@@ -14,14 +14,21 @@ const close = () => { drawer.value = null; };
 
 export function AlliancePane() {
   const v = view.value!, a = v.alliance;
+  const top = useRef<HTMLDivElement>(null), known = useRef<string[]>(a?.sos.map((s) => s.id) ?? []);
+  // A call that comes in while the pane is open brings itself into view, but never pulls the page away from somebody typing.
+  useEffect(() => {
+    const ids = a?.sos.map((s) => s.id) ?? [], fresh = ids.some((id) => !known.current.includes(id));
+    known.current = ids;
+    if (fresh && !document.activeElement?.matches('input, select')) top.current?.scrollIntoView({ block: 'start' });
+  }, [a?.sos.map((s) => s.id).join()]);
   if (!a) return <Pane title="Alliance" label="Alliance" side="left" tall onClose={close}><Alone /></Pane>;
   const mine = a.members.find((m) => m.playerId === v.me.id)!, officer = mine.role !== 'member';
   const own = (id: string) => Number(id === v.me.id);
   const calls = [...a.sos].sort((x, y) => own(x.byId) - own(y.byId) || x.deadlineMs - y.deadlineMs);
   return (
     <Pane title={<>{a.name} <span class="ally">[{a.tag}]</span></>} label="Alliance" side="left" tall onClose={close} footer={<Say />}>
-      <div class="alliance">
-        {calls.length > 0 && <section class="stack" aria-label="Calls for help">{calls.map((s, i) => <SosCard key={s.id} s={s} only={i === 0} />)}</section>}
+      <div class="alliance" ref={top}>
+        {calls.length > 0 && <section class="stack" aria-label="Calls for help">{calls.map((s, i) => <SosCard key={s.id} s={s} index={i} />)}</section>}
         <Marks officer={officer} />
         <Members officer={officer} leader={mine.role === 'leader'} />
         <Channel />
@@ -57,7 +64,7 @@ function Alone() {
           <label class="grow"><span>Name</span><input value={name} required minLength={3} maxLength={24} onInput={(e) => setName(e.currentTarget.value)} /></label>
           <label class="tag-field"><span>Tag</span><input value={tag} required minLength={2} maxLength={4} pattern="[A-Za-z0-9]{2,4}" title="2 to 4 letters or digits" onInput={(e) => setTag(e.currentTarget.value.toUpperCase())} /></label>
         </div>
-        <button disabled={barred > 0}>Found it</button>
+        <button disabled={barred > 0}>Found the alliance</button>
       </form>
     </div>
   );
@@ -118,7 +125,7 @@ function Channel() {
   const last = lines.at(-1);
   useEffect(() => {
     if (!last) return;
-    if (last.byId === v.me.id || seen.current) end.current?.scrollIntoView({ block: 'nearest' });
+    if (last.byId && (last.byId === v.me.id || seen.current)) end.current?.scrollIntoView({ block: 'nearest' });
     if (seen.current && !document.hidden) markRead();
   }, [last?.id]);
   const part = lines.slice(-shown), firstNew = part.find((l) => isUnread(l, upTo));

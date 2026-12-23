@@ -29,6 +29,10 @@ export function Game() {
     return () => removeEventListener('keydown', onKey);
   }, []);
   const d = drawer.value;
+  // On a phone there is room for one panel: whichever was asked for last.
+  const narrow = () => matchMedia('(max-width: 760px)').matches;
+  useEffect(() => { if (d && narrow()) { draft.value = null; select(null); } }, [d]);
+  useEffect(() => { if ((selected.value || draft.value) && narrow()) drawer.value = null; }, [selected.value, draft.value]);
   const right = draft.value ? 'order' : selected.value ? 'site' : null;
   const badge: Partial<Record<string, number>> = { reports: reportsBadge.value, alliance: allianceBadge.value };
   return (

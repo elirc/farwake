@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { get } from '../core/api';
 import { playerName, ships, siteName } from '../core/format';
-import { compose, drawer, forecastAt, now, order, sites, view, worldPath } from '../core/store';
+import { compose, drawer, forecastAt, now, order, select, sites, view, worldPath } from '../core/store';
 import type { Counts, Side, Sos } from '../core/types';
 import { Countdown, Icon, SiteLink } from '../ui/bits';
 import { brief, Confirm, spare, Until } from './parts';
@@ -13,39 +13,60 @@ interface Option { siteId: string; available: Counts; ships: Counts; strike: num
 interface Plan { sosId: string; siteId: string; side: Side; cause: string; deadlineMs: number; before: boolean; laneKey: string; nextTurnMs: number; options: Option[] }
 
 /** Asked again whenever the world changes or the lanes turn. The last answer stays up meanwhile. */
-function usePlan(sosId: string) {
+function usePlan(sosId: string, wanted: boolean) {
   const v = view.value!;
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (!wanted) return;
     let current = true;
     get<Plan>(worldPath(`/relief?sosId=${encodeURIComponent(sosId)}`)).then((p) => { if (current) { setPlan(p); setError(''); } }, (e) => { if (current) setError(e.message); });
     return () => { current = false; };
-  }, [sosId, v.version, v.orbit.laneKey]);
+  }, [sosId, wanted, v.version, v.orbit.laneKey]);
   return { plan, error };
 }
 
-export function SosCard({ s, only }: { s: Sos; only: boolean }) {
+/** The server's answer carried forward to this second: leaving later arrives that much later. */
+function standingNow(o: Option, plan: Plan) {
+  const t = o.now, later = o.later && o.later.departMs > now.value ? o.later : undefined;
+  const margin = t ? Math.min(t.marginMs, plan.deadlineMs - Math.max(now.value, t.departMs) - (t.arriveMs - t.departMs)) : -Infinity;
+  const ok = !!t && inTime(margin, plan.before);
+  return { margin, ok, later, wait: !!later && (!ok || o.waitIsBetter) };
+}
+
+/** Folded calls still answer the one question that matters. Only the first few are asked about, so a long list stays cheap. */
+const ASKED = 6;
+export function SosCard({ s, index }: { s: Sos; index: number }) {
   const v = view.value!, cause = causeOf(s, v), before = s.side === 'occupier' && cause === 'incoming';
-  const open = only || openSos.value === s.id;
+  const open = index === 0 || openSos.value === s.id;
+  const { plan, error } = usePlan(s.id, open || index < ASKED);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { if (openSos.peek() === s.id) ref.current?.scrollIntoView({ block: 'nearest' }); }, []);
   const mine = s.byId === v.me.id, name = <SiteLink id={s.siteId} />;
   return (
-    <article class="sos-card" data-sos={s.id} aria-label={`SOS, ${siteName(s.siteId)}`}>
+    <article ref={ref} class="sos-card" data-sos={s.id} aria-label={`SOS, ${siteName(s.siteId)}`}>
       <header>
         <Icon name="sos" size={26} />
         <h3>{mine ? 'You need' : `${playerName(s.byId)} needs`} help {s.side === 'owner' ? <>defending {name}</> : <>holding {name}</>}</h3>
         <p class="deadline"><Countdown to={s.deadlineMs} done="Now" /><span>{{ incoming: 'until they land', occupied: 'until it is lost', contested: 'until the battle', holding: 'still to hold' }[cause]}</span></p>
       </header>
-      {!open && <button class="quiet" onClick={() => { openSos.value = s.id; }}>Show who can help</button>}
+      {!open && <div class="folded">{plan && <Glance plan={plan} />}<button onClick={() => { openSos.value = s.id; }}>Open<span class="sr"> the SOS for {siteName(s.siteId)}</span></button></div>}
       {open && <>
         <p><Why s={s} cause={cause} /></p>
         {s.note && <p class="quote">“{s.note}”</p>}
         <Answers s={s} before={before} />
-        <Helpers s={s} />
-        {(mine || v.alliance!.members.some((m) => m.playerId === v.me.id && m.role !== 'member')) && <Confirm label="Close this SOS" ask="Your allies stop seeing this call. Fleets already on their way carry on." yes="Close it" onYes={() => order('sos.close', { sosId: s.id })} />}
+        <Helpers s={s} plan={plan} error={error} />
+        {(mine || v.alliance!.members.some((m) => m.playerId === v.me.id && m.role !== 'member')) && <div><Confirm quiet label="Close this SOS" ask="Your allies stop seeing this call. Fleets already on their way carry on." yes="Close it" onYes={() => order('sos.close', { sosId: s.id })} /></div>}
       </>}
     </article>
   );
+}
+
+function Glance({ plan }: { plan: Plan }) {
+  const best = plan.options.map((o) => ({ o, n: standingNow(o, plan) })).find(({ n }) => n.ok || n.later);
+  if (!best) return <p class="dim">None of your colonies can get there in time.</p>;
+  const { o, n } = best;
+  return <p class="ally">{n.wait ? <>{siteName(o.siteId)} can be in time by leaving at the next turn, in <Countdown to={n.later!.departMs} />.</> : <>{siteName(o.siteId)} can be in time, {spare(n.margin, plan.before)}.</>}</p>;
 }
 
 function Why({ s, cause }: { s: Sos; cause: ReturnType<typeof causeOf> }) {
@@ -77,43 +98,43 @@ function Answers({ s, before }: { s: Sos; before: boolean }) {
   );
 }
 
-function Helpers({ s }: { s: Sos }) {
-  const { plan, error } = usePlan(s.id), me = view.value!.me.id;
+function Helpers({ s, plan, error }: { s: Sos; plan: Plan | null; error: string }) {
+  const v = view.value!, me = v.me.id;
   const [all, setAll] = useState(false);
   if (!plan) return <p class={error ? 'foe' : 'dim'}>{error || 'Working out which of your colonies can help…'}</p>;
   const able = plan.options.filter((o) => !o.blocked), unable = plan.options.filter((o) => o.blocked);
   const shown = all ? able : able.slice(0, 3);
-  const best = able.find((o) => o.later?.inTime || o.now?.inTime);
-  const eta = best && (best.waitIsBetter ? best.later!.arriveMs : plan.deadlineMs);
-  const promised = s.byId === me || s.pledges.some((p) => p.playerId === me) || launchedFor(s, view.value!).some((f) => f.ownerId === me);
+  const best = able.map((o) => ({ o, n: standingNow(o, plan) })).find(({ n }) => n.ok || n.later);
+  const eta = best && (best.n.wait ? best.n.later!.arriveMs : plan.deadlineMs);
+  const sent = launchedFor(s, v).concat(standingFor(s, v)).some((f) => f.ownerId === me);
+  const promised = sent || s.byId === me || s.pledges.some((p) => p.playerId === me);
   return (
     <section class="helpers">
       <h4>Which of my colonies can help</h4>
       {plan.options.length === 0 && <p class="dim">You have no other colony to send from.</p>}
-      {shown.map((o, i) => <Helper key={o.siteId} o={o} plan={plan} first={i === 0} />)}
+      {shown.map((o, i) => <Helper key={o.siteId} o={o} plan={plan} lead={i === 0 && !sent} />)}
       {able.length > shown.length && <button class="quiet" onClick={() => setAll(true)}>Show {able.length - shown.length} more</button>}
       {unable.map((o) => <p key={o.siteId} class="dim cannot"><SiteLink id={o.siteId} />: {o.blocked}</p>)}
-      {!promised && best && eta! > now.value && <p class="promise"><button onClick={() => order('sos.pledge', { sosId: s.id, siteId: best.siteId, etaMs: eta })}>Say I intend to help</button><span class="dim">Your allies see the promise. No ship leaves.</span></p>}
+      {!promised && best && eta! > now.value && <p class="promise"><button onClick={() => order('sos.pledge', { sosId: s.id, siteId: best.o.siteId, etaMs: eta })}>Say I intend to help</button><span class="dim">Your allies see the promise. No ship leaves.</span></p>}
     </section>
   );
 }
 
-function Helper({ o, plan, first }: { o: Option; plan: Plan; first: boolean }) {
-  const t = o.now!, later = o.later;
-  // The answer was right when it was given; leaving this second arrives that much later.
-  const margin = Math.min(t.marginMs, plan.deadlineMs - Math.max(now.value, t.departMs) - (t.arriveMs - t.departMs));
-  const ok = inTime(margin, plan.before), wait = !!later && later.departMs > now.value && (!ok || o.waitIsBetter);
+function Helper({ o, plan, lead }: { o: Option; plan: Plan; lead: boolean }) {
+  const t = o.now!, { margin, ok, later, wait } = standingNow(o, plan);
   const power = plan.side === 'owner' && plan.cause !== 'incoming' ? `${o.strike} strike` : `${o.guard} guard`;
   const hops = (n: number) => `${n} ${n === 1 ? 'hop' : 'hops'}`;
+  const verdict = ok ? (margin === 0 ? 'In time to the second' : <>In time, {brief(margin)} to spare</>) : margin === 0 ? 'Too late: lands in the same instant' : <>Too late by {brief(-margin)}</>;
   return (
-    <div class={`helper ${ok ? 'can' : ''}`} data-helper={o.siteId}>
+    <div class="helper" data-helper={o.siteId}>
       <div class="helper-what">
-        <p><b><SiteLink id={o.siteId} /></b> <span class="dim">{ships(o.ships)}, {power}</span></p>
-        <p class={ok ? 'ally' : 'threat'}>{ok ? 'In time' : 'Too late'} if sent now: {hops(t.hops)}, {brief(t.arriveMs - t.departMs)}, {spare(margin, plan.before)}.</p>
-        {later && later.departMs > now.value && <p class={wait ? 'ally' : 'dim'}>{wait ? <b>Better to wait: </b> : 'Or wait: '}the rings turn in <Countdown to={later.departMs} />, then {hops(later.hops)}, {spare(later.marginMs, plan.before)}. <button class="link" onClick={() => { forecastAt.value = later.departMs; }}>See those lanes</button></p>}
-        <p class="dim">{t.fuel} propellant{o.fuelShort > 0 && <span class="threat">, {o.fuelShort} more than it has. Send fewer ships.</span>}</p>
+        <p><b><SiteLink id={o.siteId} /></b></p>
+        <p class={ok ? 'ally' : 'threat'}><b>{verdict}</b> if sent now</p>
+        <p class="dim">{hops(t.hops)}, {brief(t.arriveMs - t.departMs)}, {t.fuel} propellant{o.fuelShort > 0 && <span class="threat">, {o.fuelShort} more than it has. Send fewer ships.</span>}</p>
+        <p class="dim">{ships(o.ships)}, {power}</p>
       </div>
-      <button class={first && ok && !wait ? 'primary' : ''} data-action="send-help" onClick={() => compose({ originId: o.siteId, targetId: plan.siteId, mission: 'reinforce', side: plan.side, sosId: plan.sosId })}>{wait ? 'Send now' : 'Send help'}<span class="sr"> from {siteName(o.siteId)}</span></button>
+      <button class={lead && ok && !wait ? 'primary' : ''} data-action="send-help" onClick={() => compose({ originId: o.siteId, targetId: plan.siteId, mission: 'reinforce', side: plan.side, sosId: plan.sosId })}>{ok || wait ? 'Send now' : 'Send anyway'}<span class="sr"> from {siteName(o.siteId)}</span></button>
+      {later && <p class={`turn ${wait ? 'ally' : 'dim'}`}><Icon name="clock" size={18} /><span>{wait ? <b>Better to wait. </b> : 'Or wait. '}The rings turn in <Countdown to={later.departMs} />. Leave then: {hops(later.hops)}, {brief(later.marginMs)} to spare. <button class="link" onClick={() => { forecastAt.value = later.departMs; }}>See those lanes</button></span></p>}
     </div>
   );
 }
@@ -123,7 +144,8 @@ export function SosButton({ siteId }: { siteId: string }) {
   const v = view.value, site = sites.value.get(siteId);
   const [busy, setBusy] = useState(false);
   if (!v?.alliance || !site) return null;
-  const show = (id: string) => { openSos.value = id; drawer.value = 'alliance'; };
+  // On a phone the site's sheet would cover the alliance's, so it steps aside.
+  const show = (id: string) => { openSos.value = id; drawer.value = 'alliance'; if (matchMedia('(max-width: 760px)').matches) select(null); };
   const open = v.alliance.sos.find((s) => s.siteId === siteId);
   if (open) {
     const n = launchedFor(open, v).length + standingFor(open, v).length;
