@@ -127,6 +127,9 @@ public static partial class WorldsApi
             return Json(await w.Get(id).Read((s, _) => { s.SiteOf(from); s.SiteOf(to); return Orbits.Forecast(s.S, from, to, perHop, s.S.NowMs); }, ct));
         });
 
+        world.MapGet("/relief", async (string id, string? sosId, HttpContext http, WorldRegistry w, CancellationToken ct) =>
+            Json(await w.Get(id).Read((s, _) => s.PlanRelief(PlayerOf(http), sosId), ct)));
+
         world.MapPost("/commands", async (string id, CommandBody c, HttpContext http, WorldRegistry w, CancellationToken ct) =>
         {
             if (c.CommandId is null || !CommandId().IsMatch(c.CommandId) || c.Type is null || c.Type.Length > 40) throw new RuleException("bad_command", "Malformed order.");

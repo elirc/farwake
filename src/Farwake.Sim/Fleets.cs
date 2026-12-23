@@ -113,9 +113,10 @@ public sealed partial class Simulation
     private void CheckTarget(Player me, Site target)
     {
         if (target.Occupation is { } o && Friendly(o.OccupierId, me.Id)) throw new RuleException("friendly", $"{NameOf(o.OccupierId)} already holds that orbit. Send reinforcements instead.");
+        if (AtTruce(me.Id, target.Occupation?.OccupierId)) throw new RuleException("truce", $"You and {NameOf(target.Occupation!.OccupierId)} were allies until recently, and they hold that orbit. The truce between you still stands.");
         if (target.OwnerId is not { } t) return;
         if (S.Players[t].ProtectedUntilMs > Now) throw new RuleException("protected", $"{NameOf(t)} is under newcomer protection.");
-        if (me.Truces.GetValueOrDefault(t) > Now) throw new RuleException("truce", $"You left an alliance with {NameOf(t)} recently. The truce between you still holds.");
+        if (AtTruce(me.Id, t)) throw new RuleException("truce", $"You and {NameOf(t)} were allies until recently. The truce between you still stands.");
     }
 
     /// <summary>A player's last non-relay colony can never be taken.</summary>
@@ -149,7 +150,7 @@ public sealed partial class Simulation
         {
             Id = S.MakeId("F"), OwnerId = me.Id, OriginId = origin.Id, TargetId = target.Id, Mission = q.Mission, Side = q.Side,
             State = FleetState.Outbound, Ships = ships, Alloy = alloy, Propellant = propellant, Path = [.. q.Path],
-            DepartMs = Now, ArriveMs = q.ArriveMs, WakeMs = q.ArriveMs - Now, SosId = p.SosId,
+            DepartMs = Now, ArriveMs = q.ArriveMs, WakeMs = q.ArriveMs - Now, SosId = AnswerSos(me, target, q),
         };
         S.Fleets.Add(fleet.Id, fleet);
         ScheduleArrival(fleet);

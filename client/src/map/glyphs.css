@@ -1,0 +1,21 @@
+/* Glyph inks. Everything goes through the shared tokens so the forecast page can re-ink the whole plate. */
+.glyph { flex: none; vertical-align: middle; overflow: visible; }
+.g { --c: var(--neutral); --fill: var(--ink-2); --mark: var(--c); fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.g-own { --c: var(--own); --fill: var(--own); --mark: var(--ink-0); }
+.g-ally { --c: var(--ally); --fill: var(--ally-deep, #0d3a43); --mark: var(--ally-lit, #b9f3ea); }
+.g-foe { --c: var(--foe); --fill: var(--foe-deep, #451b1c); --mark: var(--foe-lit, #ffd2c4); }
+.g-body { fill: var(--fill); }
+.g-core { fill: var(--ink-0); stroke: none; }
+.g-mask { fill: var(--ink-1); }
+.g-hatch { stroke-width: .75; opacity: .75; } .g-own .g-hatch { stroke: var(--ink-3); }
+.g-thin { stroke-width: 1; }
+.g-dot { fill: var(--c); stroke: none; }
+.g-bare { stroke-width: 1.2; }
+.g-spikes { stroke-width: 1.3; }
+.g-k-berth { opacity: .72; }
+.g-frame { fill: var(--fill); stroke-width: 1.5; }
+.g-neutral .g-frame { fill: none; }
+.g-charge { stroke: var(--mark); stroke-width: 1.9; fill: none; } .g-solid { fill: var(--mark); stroke-width: .6; }
+.g-trait { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.g-ship { fill: currentColor; stroke: currentColor; stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
+.g-ship.g-open { fill: none; stroke-width: 1.7; } .g-ship.g-heavy { stroke-width: 2.2; }

@@ -38,7 +38,7 @@ public sealed partial class Simulation
             [.. S.Sites.Values.Select(s => SiteFor(me, s))],
             [.. S.Fleets.Values.Where(f => Friendly(f.OwnerId, me.Id)).Select(ViewOf)],
             Threats(me),
-            me.AllianceId is null ? null : S.Alliances[me.AllianceId],
+            me.AllianceId is null ? null : AllianceFor(S.Alliances[me.AllianceId]),
             [.. S.Alliances.Values.SelectMany(a => a.Invites.Where(i => i.PlayerId == me.Id).Select(i => new AllianceInviteView(a.Id, a.Name, a.Tag, i.ById, i.AtMs)))],
             S.Victory);
     }

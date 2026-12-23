@@ -100,6 +100,7 @@ public sealed partial class Simulation
         if (Friendly(target.OwnerId, f.OwnerId)) return "it is friendly now.";
         if (target.Occupation is { } o && Friendly(o.OccupierId, f.OwnerId)) return $"{NameOf(o.OccupierId)} already holds that orbit.";
         if (target.OwnerId is { } t && S.Players[t].ProtectedUntilMs > Now) return $"{NameOf(t)} is under newcomer protection.";
+        if (AtTruce(f.OwnerId, target.OwnerId) || AtTruce(f.OwnerId, target.Occupation?.OccupierId)) return "the truce with your former ally still stands.";
         if (f.Mission == Mission.Raid && target.Colony is null) return "there is nothing to raid.";
         if (f.Mission == Mission.Conquest && target.Colony?.GraceUntilMs > Now) return "it changed hands moments ago.";
         if (f.Mission == Mission.Conquest && IsLastColony(target)) return "it is now its owner's last colony.";

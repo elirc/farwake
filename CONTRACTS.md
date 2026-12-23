@@ -201,3 +201,9 @@ commands give the same bytes.
 |---|---|
 | `Sim/Model`, `Sim/Engine`, `Sim/Orbits`, `Server/*`, `client/src/core`, `client/src/app`, migrations, dependencies | lead |
 | other folders | assigned per task in `TASKS.md` |
+
+## 19. UI hooks the end-to-end tests rely on
+Real, visible controls only. `data-site="I05"` on each chart moon and each list entry (chart first in the DOM) · `data-action="send"` opens the composer from the inspector ·
+`data-mission`, `data-side` on the choice buttons · `input[name="ship-raider"]`, `input[name="cargo-alloy"]` · `data-action="launch"` enabled only with a valid quote ·
+`data-build="mine"`, `data-ship="scout"` on the order buttons in the inspector of an own colony (one click orders one ship) · `data-fleet="F12"` on each row in Arrivals ·
+`data-report="R9"` on each report row · `.pane.left` and `.pane.right` for the open panels. Selecting an own colony makes it the default origin.

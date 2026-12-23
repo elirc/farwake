@@ -1,0 +1,1 @@
+export const AwaySummary = () => null;

@@ -1,0 +1,15 @@
+.insp { display: grid; gap: 14px; align-content: start; }
+.insp > hr { margin: 2px 0; }
+.insp-head { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: start; } .insp-head > div { display: grid; gap: 3px; }
+.insp-kind { font: 700 1.05rem var(--display); } .insp-owner, .insp-trait { display: flex; gap: 7px; align-items: center; } .insp-trait { color: var(--paper-2); }
+.insp-facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; } .insp-facts li { padding-left: 12px; border-left: 2px solid var(--etch); }
+.insp h3 { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.insp-occ { display: grid; gap: 8px; border-top: 2px solid var(--threat); border-bottom: 1px solid var(--etch-dim); padding: 10px 0 12px; } .insp-occ h3 { margin: 0; } .insp-occ.contested { border-top-style: dashed; }
+.insp-bar { height: 14px; border: 1px solid var(--etch); position: relative; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), var(--etch-dim) calc(12.5% - 1px) 12.5%); }
+.insp-bar i { position: absolute; inset: 2px auto 2px 2px; max-width: calc(100% - 4px); background: var(--threat); } .insp-occ.contested .insp-bar i { background: repeating-linear-gradient(115deg, var(--threat) 0 5px, transparent 5px 9px); }
+.insp-threats { display: grid; gap: 6px; border-left: 4px solid var(--threat); padding-left: 10px; }
+.insp-fleet { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; padding: 4px 0; }
+.insp-ships { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; } .insp-ships small { color: var(--paper-2); font-size: .9rem; }
+.insp-dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; } .insp-dl dt { color: var(--paper-2); } .insp-dl dd { margin: 0; text-align: right; }
+.insp details { margin-top: 6px; } .insp summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; text-decoration: underline; text-decoration-color: var(--etch); text-underline-offset: 3px; }
+.insp-acts { display: grid; gap: 8px; } .insp-acts .primary { flex: 1; min-width: 160px; }

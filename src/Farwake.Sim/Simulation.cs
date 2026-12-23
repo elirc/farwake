@@ -139,7 +139,7 @@ public sealed partial class Simulation(WorldState state)
         catch (RuleException e) { return new(false, e.Code, e.Message); }
     }
 
-    internal static T Read<T>(JsonElement payload)
+    public static T Read<T>(JsonElement payload)
     {
         try
         {
@@ -153,7 +153,7 @@ public sealed partial class Simulation(WorldState state)
     private CommandResult MarkSeen(Player me, SeenPayload p) { me.SeenMs = Math.Clamp(p.ThroughMs, me.SeenMs, Now); return Ok("Noted."); }
     private CommandResult SetGuide(Player me, GuidePayload p) { me.GuideStep = Math.Clamp(p.Step, 0, 99); return Ok("Noted."); }
 
-    internal Site SiteOf(string? id) =>
+    public Site SiteOf(string? id) =>
         id is not null && S.Sites.TryGetValue(id, out var site) ? site : throw new RuleException("no_such_site", "There is no such site.");
 
     private Site OwnedColony(Player me, string? id)
