@@ -3,9 +3,10 @@ import { ago, num, playerName, ships, siteName, span, structureNames, total } fr
 import { activeColony, compose, drawer, forecastAt, myColonies, now, order, players, rules, select, selected, sites, view } from '../core/store';
 import type { Fleet, Mission, Side, Site } from '../core/types';
 import { ColonyPanel } from '../colony/ColonyPanel';
-import { Both, Countdown, Pane, SiteLink } from '../ui/bits';
+import { Countdown, Pane, SiteLink } from '../ui/bits';
 import { canDo } from '../orders/missions';
 import { Recall } from '../orders/Recall';
+import { At } from './clock';
 import { captain, kindText, occupationProgress } from './describe';
 import { leadShip, OwnerMark, relationTo, ShipGlyph, SiteGlyph, TraitGlyph } from './glyphs';
 import { ringNames } from './orbit';
@@ -33,8 +34,9 @@ export function Inspector() {
         {s.occupation && <Occupied site={s} />}
         <Threats site={s} />
         <Presence site={s} />
-        {s.access === 'none' && s.kind !== 'berth' && <Photograph site={s} />}
-        <Actions site={s} />
+        {s.occupation && <Actions site={s} />}
+        {s.access === 'none' && s.kind !== 'berth' && (s.intel || !s.occupation?.forces) && <Photograph site={s} />}
+        {!s.occupation && <Actions site={s} />}
         {s.colony && <><hr /><ColonyPanel site={s} /></>}
         {s.access === 'ally' && <p class="dim">You see this live because {playerName(s.ownerId)} is your ally. {playerName(s.ownerId)} gives the orders here.</p>}
         {v.alliance?.pings.filter((p) => p.siteId === s.id).map((p) => <p key={p.id} class="ally">{playerName(p.byId)} marked this {ago(now.value - p.atMs)}: {p.note || p.kind}</p>)}
@@ -69,7 +71,7 @@ function Occupied({ site: s }: { site: Site }) {
       <div class="insp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(p * 100)} aria-label="Occupation progress"><i style={{ width: `${p * 100}%` }} /></div>
       {contested
         ? <p>Relief and occupiers are locked together. The battle is decided in <Countdown to={o.contestedUntilMs!} />, and until then the clock stands still and nobody there can leave. Every ship that arrives in time counts.</p>
-        : o.endsMs != null && <p>{s.ownerId && s.access !== 'own' && !friend ? 'Changes hands' : friend ? `Becomes ${o.occupierId === me ? 'yours' : `${playerName(o.occupierId)}'s`}` : 'Will be lost'} in <strong class="mono">{span(o.endsMs - t)}</strong>, at <Both at={o.endsMs} />, after {need} of control.{o.resting && ' The clock is stopped while the owner rests.'}</p>}
+        : o.endsMs != null && <p>{s.ownerId && s.access !== 'own' && !friend ? 'Changes hands' : friend ? `Becomes ${o.occupierId === me ? 'yours' : `${playerName(o.occupierId)}'s`}` : 'Will be lost'} in <strong class="mono">{span(o.endsMs - t)}</strong>, at <At at={o.endsMs} />, after {need} of control.{o.resting && ' The clock is stopped while the owner rests.'}</p>}
       {o.guard != null && <p class="dim">Holding the orbit with guard {num(o.guard)}: {ships((o.forces ?? []).reduce<Record<string, number>>((n, f) => { for (const [k, x] of Object.entries(f.ships)) n[k] = (n[k] ?? 0) + x; return n; }, {}))}.</p>}
       {mine.length > 0 && !contested && <Withdraw fleets={mine} />}
     </section>
@@ -84,7 +86,7 @@ function Threats({ site: s }: { site: Site }) {
   if (!list.length) return null;
   return (
     <section class="insp-threats">
-      {list.map((t) => <p key={t.fleetId}><strong class="threat">Unknown fleet in <Countdown to={t.arriveMs} /></strong>{t.originId && <> from <SiteLink id={t.originId} /></>}{t.size && `, ${t.size}`}{t.mission && `, on a ${t.mission}`}. <span class="dim">Lands <Both at={t.arriveMs} /></span></p>)}
+      {list.map((t) => <p key={t.fleetId}><strong class="threat">Unknown fleet in <Countdown to={t.arriveMs} /></strong>{t.originId && <> from <SiteLink id={t.originId} /></>}{t.size && `, ${t.size}`}{t.mission && `, on a ${t.mission}`}. <span class="dim">Lands <At at={t.arriveMs} /></span></p>)}
     </section>
   );
 }
@@ -117,7 +119,7 @@ function Photograph({ site: s }: { site: Site }) {
   return (
     <section class="insp-photo" aria-label="Intelligence">
       <h3>Photographed {ago(age)}{stale && <span class="threat"> (old)</span>}</h3>
-      <p class="dim">By {i.byId === view.value!.me.id ? 'your scouts' : `${playerName(i.byId)}'s scouts`}, <Both at={i.atMs} />{i.ownerId !== s.ownerId && `. It belonged to ${playerName(i.ownerId)} then`}</p>
+      <p class="dim">By {i.byId === view.value!.me.id ? 'your scouts' : `${playerName(i.byId)}'s scouts`}, <At at={i.atMs} />{i.ownerId !== s.ownerId && `. It belonged to ${playerName(i.ownerId)} then`}</p>
       <div class="insp-ships">{Object.entries(i.ships).filter(([, n]) => n > 0).map(([k, n]) => <span key={k} title={k}><ShipGlyph ship={k} size={20} /> <b class="mono">{n}</b> <small>{k}{n === 1 ? '' : 's'}</small></span>)}{!total(i.ships) && <span>No ships in port</span>}</div>
       <dl class="insp-dl"><dt>Holding power</dt><dd>{num(i.guard)}</dd><dt>In store</dt><dd>{num(i.alloy)} alloy, {num(i.propellant)} propellant</dd></dl>
       <details><summary>Structures then</summary><dl class="insp-dl">{Object.entries(i.levels).map(([k, n]) => <><dt>{structureNames[k] ?? k}</dt><dd>{n}</dd></>)}</dl></details>

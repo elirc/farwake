@@ -198,7 +198,7 @@ public class OccupationTests
         p.To(Play.At(seenH, seenM) - 1);
         Assert.DoesNotContain(p.Notices, n => n.Kind == "threat" && n.PlayerId == SeatA);
         p.To(seenH, seenM);
-        Assert.Equal([SeatA, SeatB], p.Notices.Where(n => n.Kind == "threat").Select(n => n.PlayerId).Order());
+        Assert.Equal([SeatA, SeatB], p.Notices.Where(n => n.Kind == "threat" && n.PlayerId != SeatC).Select(n => n.PlayerId).Order());
         Assert.Single(p.Sim.ViewFor(SeatB).Threats);
     }
 

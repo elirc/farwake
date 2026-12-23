@@ -4,7 +4,7 @@
 .insp-kind { font: 700 1.05rem var(--display); } .insp-owner, .insp-trait { display: flex; gap: 7px; align-items: center; } .insp-trait { color: var(--paper-2); }
 .insp-facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; } .insp-facts li { padding-left: 12px; border-left: 2px solid var(--etch); }
 .insp h3 { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.insp-occ { display: grid; gap: 8px; border-top: 2px solid var(--threat); border-bottom: 1px solid var(--etch-dim); padding: 10px 0 12px; } .insp-occ h3 { margin: 0; } .insp-occ.contested { border-top-style: dashed; }
+.insp-occ { display: grid; gap: 8px; border-top: 2px solid var(--threat); border-bottom: 1px solid var(--etch-dim); padding: 10px 0 12px; } .insp-occ h3 { margin: 0; } .insp-occ .recall { justify-self: start; } .insp-occ.contested { border-top-style: dashed; }
 .insp-bar { height: 14px; border: 1px solid var(--etch); position: relative; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), var(--etch-dim) calc(12.5% - 1px) 12.5%); }
 .insp-bar i { position: absolute; inset: 2px auto 2px 2px; max-width: calc(100% - 4px); background: var(--threat); } .insp-occ.contested .insp-bar i { background: repeating-linear-gradient(115deg, var(--threat) 0 5px, transparent 5px 9px); }
 .insp-threats { display: grid; gap: 6px; border-left: 4px solid var(--threat); padding-left: 10px; }

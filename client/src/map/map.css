@@ -3,22 +3,22 @@
 .starchart .sky { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; scrollbar-width: none; }
 .starchart .sky.dragging { cursor: grabbing; }
 .starchart svg { display: block; }
-.starchart .sky > svg { shape-rendering: geometricPrecision; }
+.sheet.over { position: absolute; top: 0; left: 0; pointer-events: none; will-change: transform; } .sheet .hit, .sheet .fleet, .sheet .threat-mark { pointer-events: auto; }
 .starchart.as-list .sky { visibility: hidden; }
 
 .plate path, .plate circle { vector-effect: non-scaling-stroke; fill: none; }
 .plate > circle:first-of-type { fill: url(#fw-lit); }
-.p-star { stroke: var(--star); stroke-linecap: round; } .p-star-0 { stroke-width: 1.1; opacity: .4; } .p-star-1 { stroke-width: 1.7; opacity: .55; } .p-star-2 { stroke-width: 2.6; opacity: .75; }
-.p-dust { stroke: var(--star); stroke-linecap: round; stroke-width: 1; opacity: .2; }
+.p-star { stroke: var(--star); stroke-linecap: round; } .p-star-0 { stroke-width: 1.3; opacity: .55; } .p-star-1 { stroke-width: 2; opacity: .7; } .p-star-2 { stroke-width: 3; opacity: .9; }
+.p-dust { stroke: var(--star); stroke-linecap: round; stroke-width: 1.1; opacity: .3; }
 .plate .p-cross { fill: var(--star); opacity: .7; } .p-ringed { stroke: var(--star); stroke-width: 1; stroke-linecap: round; opacity: .5; }
 .p-faint { stroke: var(--plate-ink); stroke-width: .8; opacity: .17; }
 .p-line { stroke: var(--plate-ink); stroke-width: 1.2; opacity: .6; } .p-line-dim { stroke: var(--plate-ink); stroke-width: .7; opacity: .3; }
 .p-tick { stroke: var(--plate-ink); stroke-width: .8; opacity: .5; } .p-tick-bold { stroke: var(--plate-ink); stroke-width: 1.2; opacity: .8; }
 .p-lane-bed { stroke: var(--ink-0); stroke-width: 6; opacity: .7; } .p-lane { stroke: var(--lane); stroke-width: 1.6; }
 .p-engraved { fill: var(--plate-ink); font: 500 12.5px var(--display); letter-spacing: .06em; opacity: .7; }
-[data-z='0'] .p-engraved { display: none; }
+[data-z='0'] .p-engraved { display: none; } [data-z='2'] .p-engraved { font-size: 9.5px; } [data-z='3'] .p-engraved { font-size: 7px; }
 .p-bridge .p-bed { stroke: var(--ink-0); stroke-width: 15; opacity: .8; } .p-rail { stroke: var(--paper-2); stroke-width: 1.5; } .p-rung { stroke: var(--paper-2); stroke-width: 1; opacity: .5; } .p-gate { stroke: var(--paper-2); stroke-width: 1.6; stroke-linecap: round; }
-.p-compass { stroke: var(--plate-ink); stroke-width: 1.2; } .plate .p-compass .half { fill: var(--plate-ink); }
+.p-compass { stroke: var(--plate-ink); stroke-width: 1.2; opacity: .6; } .plate .p-compass .half { fill: var(--plate-ink); }
 .plate .p-corona { fill: var(--lit-0); opacity: .5; } .p-rays { stroke: var(--paper-2); stroke-width: .9; opacity: .75; } .plate .p-core { fill: #02040c; } .p-rays-in { stroke: var(--plate-ink); stroke-width: .8; opacity: .6; } .p-rim { stroke: var(--paper); stroke-width: 1.8; } .p-disc { stroke: var(--paper-2); stroke-width: 1.1; opacity: .8; }
 
 .bridge-names text { font: 500 12.5px var(--text); fill: var(--paper-2); paint-order: stroke; stroke: var(--halo); stroke-width: 4px; stroke-linejoin: round; }
@@ -34,7 +34,7 @@
 [data-z='2'] .trait-mark, [data-z='3'] .trait-mark { display: inline; }
 .support-mark path { fill: var(--ink-0); stroke: var(--ally); stroke-width: 1.5; } .support-mark .tick { fill: none; stroke-width: 2; stroke-linecap: round; }
 .call path { fill: var(--ink-0); stroke: var(--ally); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; } .call.rally path { fill: var(--ally); } .call.sos path { fill: var(--threat); stroke: var(--ink-0); } .call.sos .bang { stroke-width: 2.4; }
-.occ { stroke-linecap: butt; } .occ-track { stroke: var(--etch-dim); stroke-width: 4.5; } .occ-run { stroke: var(--c); stroke-width: 4.5; } .occ-claw { stroke: var(--c); stroke-width: 2.2; stroke-linecap: round; } .occ-torn { stroke: var(--threat); stroke-width: 1.9; stroke-linejoin: miter; } .occ-seat { fill: var(--ink-0); stroke: none; }
+.occ { stroke-linecap: butt; fill: none; } .occ-track { stroke: var(--etch); opacity: .7; stroke-width: 4.5; } .occ-run { stroke: var(--c); stroke-width: 4.5; } .occ-claw { stroke: var(--c); stroke-width: 2.2; stroke-linecap: round; } .occ-torn { stroke: var(--threat); stroke-width: 1.9; stroke-linejoin: miter; } .occ-seat { fill: var(--ink-0); stroke: none; }
 
 .hit { cursor: pointer; } .hit circle { fill: transparent; stroke: transparent; stroke-width: 2; }
 .hit:hover circle { stroke: rgb(243 234 211 / .4); } .hit:focus { outline: none; } .hit:focus-visible circle { stroke: var(--threat); stroke-width: 3; }
@@ -42,9 +42,9 @@
 /* Names */
 .label { pointer-events: none; transition: opacity .18s; } .label.off { display: none; }
 .label text { paint-order: stroke; stroke: var(--halo); stroke-width: 4.5px; stroke-linejoin: round; }
-.label .name { font: 500 14px var(--text); fill: #c3cce6; } .label.wide .name { font: 700 15.5px var(--display); fill: var(--paper); } .label.l-ally .name { fill: var(--ally); } .label.l-foe .name { fill: #ffb39c; } .label.faint .name { fill: var(--paper-3); }
+.label .name { font: 500 14px var(--text); fill: #c3cce6; } .label.big .name { font: 700 15.5px var(--display); fill: var(--paper); } .label.l-ally .name { fill: var(--ally); } .label.l-foe .name { fill: #ffb39c; } .label.faint .name { fill: var(--paper-3); }
 .label .owner { font: 500 12.5px var(--text); fill: var(--paper-2); } .label .clock { fill: var(--threat); } .label .trait { font: 400 12.5px var(--text); fill: var(--paper-3); display: none; }
-[data-z='2'] .label .trait, [data-z='3'] .label .trait { display: inline; } [data-z='0'] .label .owner { display: none; }
+[data-z='2'] .label .trait, [data-z='3'] .label .trait { display: inline; } [data-z='0'] .label .owner:not(.clock) { display: none; }
 .turning .label { opacity: .25; }
 
 /* Fleets: yours are solid, allies are dashed, homeward legs are dotted, threats are amber wedges on a beaded line. */
@@ -55,19 +55,21 @@
 .fleet .hull { fill: var(--ink-0); stroke: currentColor; stroke-width: 1.6; } .f-own { color: var(--own); } .f-ally { color: var(--ally); } .f-ally .hull { stroke-dasharray: 4 2.6; } .fleet.returning .hull { stroke-width: .9; } .fleet.pointed .hull { stroke-width: 3; }
 .eta { font: 600 12px var(--mono); fill: currentColor; paint-order: stroke; stroke: var(--halo); stroke-width: 4.5px; stroke-linejoin: round; }
 .threat-mark { color: var(--threat); } .wedge { fill: var(--threat); stroke: var(--ink-0); stroke-width: 1.4; } .echo { fill: none; stroke: var(--threat); stroke-width: 1.8; stroke-linecap: round; } .threat-mark.pointed .wedge { stroke: var(--paper); stroke-width: 2.4; }
-[data-z='0'] .fleet .eta { display: none; }
+[data-z='0'] .fleet .eta, .eta[data-mute='1'] { display: none; }
 
 /* Parchment: another time, another page. */
 .starchart.forecast { --ink-0: #cdbf9b; --ink-1: #d5c8a6; --ink-2: #c2b38c; --ink-3: #8c8264; --ink-4: #b5a67e; --etch: #7d7355; --etch-dim: #a4976f; --paper: #1b2340; --paper-2: #343b55; --paper-3: #545871; --own: #1b2340; --ally: #0b5f5a; --ally-deep: #a9c3ae; --ally-lit: #06413d; --foe: #96301a; --foe-deep: #dba98c; --foe-lit: #6d1f0e; --neutral: #4a5273; --threat: #8a4b00;
   --lit-0: #e2d7b8; --lit-1: #dccfac; --lit-2: #d3c6a2; --plate-ink: #6b6348; --lane: #5b5540; --halo: #d8cba8; --star: #6b6348; }
 .starchart.forecast .live { display: none; }
 .starchart.forecast .moon .g-neutral { --c: #434b69; --fill: #ddd1b0; } .starchart.forecast .moon .g-k-relay.g-neutral { --c: #1f2745; }
-.starchart.forecast .label .name { fill: #2c3353; } .starchart.forecast .label.wide .name { fill: var(--paper); } .starchart.forecast .label.l-foe .name { fill: var(--foe); } .starchart.forecast .label.l-ally .name { fill: var(--ally); }
+.starchart.forecast .label .name { fill: #2c3353; } .starchart.forecast .label.big .name { fill: var(--paper); } .starchart.forecast .label.l-foe .name { fill: var(--foe); } .starchart.forecast .label.l-ally .name { fill: var(--ally); }
 .starchart.forecast .plate .p-core { fill: #1b2340; } .starchart.forecast .hit:hover circle { stroke: rgb(27 35 64 / .45); }
 .fw-frame { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px rgb(74 58 20 / .5); border: 7px double #4d4329; }
 
 /* Tools sit in whatever width the panels leave. */
 .fw-tools { position: absolute; top: 60px; left: 72px; display: flex; gap: 6px; z-index: 3; }
+.fw-tools button, .fw-zoom button, .fw-dock button { transition: none; }
+.starchart.forecast .fw-dock .primary { color: #fff3da; } .fw-dock .dock-head button { white-space: nowrap; }
 .fw-tools button { display: flex; align-items: center; gap: 7px; padding: 0 12px; background: rgb(10 17 40 / .86); } .fw-tools button[aria-pressed='true'] { border-color: var(--threat); background: var(--ink-4); }
 .fw-zoom { position: absolute; right: 12px; bottom: 84px; display: grid; gap: 6px; z-index: 3; } .fw-zoom button { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; background: rgb(10 17 40 / .86); }
 .starchart.forecast .fw-tools button, .starchart.forecast .fw-zoom button { background: var(--ink-1); }
@@ -86,14 +88,15 @@
 .dock-foot { margin-top: 2px; font-size: .95rem; }
 
 /* The list */
-.site-list { position: absolute; inset: 52px 12px 74px 72px; overflow: auto; padding: 60px 8px 20px 0; max-width: 1020px; z-index: 1; }
+.site-list { position: absolute; inset: 110px 12px 74px 72px; overflow: auto; padding: 2px 8px 20px 2px; max-width: 1020px; z-index: 1; }
 .game:has(> .pane.right) .site-list { right: 396px; } .game:has(> .pane.left) .site-list { left: 456px; }
+.starchart:has(.fw-dock) .site-list { bottom: 206px; }
 .list-tools { display: grid; grid-template-columns: 2fr 1.4fr 1fr; gap: 10px; } .list-note { margin: 12px 0 6px; color: var(--paper-2); }
 .site-list ul { list-style: none; margin: 0; padding: 0; }
 .site-list li button { width: 100%; display: grid; grid-template-columns: 42px minmax(150px, 1.5fr) 1.3fr 1.1fr 1.2fr 62px; gap: 10px; align-items: center; text-align: left; background: none; border: 0; border-top: 1px solid var(--etch-dim); border-radius: 0; padding: 6px 8px 6px 4px; font-weight: 400; }
 .site-list li button:hover { background: rgb(75 98 150 / .18); } .site-list li button[aria-pressed='true'] { background: var(--ink-3); box-shadow: inset 3px 0 var(--paper); }
 .li-name b { display: block; font: 700 1.05rem/1.2 var(--display); } .li-name small { font-size: .86rem; color: var(--paper-2); }
-.li-owner, .li-trait, .li-state { font-size: .94rem; color: var(--paper-2); } .li-state { color: var(--threat); } .li-hops { text-align: right; font-size: .94rem; } .li-hops b { font: 600 1.05rem var(--mono); }
+.li-owner, .li-trait, .li-state { font-size: .94rem; color: var(--paper-2); display: flex; gap: 6px; align-items: center; } .li-state { color: var(--threat); } .li-hops { text-align: right; font-size: .94rem; } .li-hops b { font: 600 1.05rem var(--mono); }
 .game:has(> .pane.right) .li-trait, .game:has(> .pane.left) .li-trait { display: none; }
 .game:has(> .pane.right) .site-list li button, .game:has(> .pane.left) .site-list li button { grid-template-columns: 42px minmax(140px, 1.4fr) 1.1fr 1.1fr 62px; }
 
@@ -101,8 +104,8 @@
   .fw-tools, .game:has(> .pane.left) .fw-tools { left: 8px; top: 58px; }
   .fw-zoom, .game:has(> .pane.right) .fw-zoom { right: 8px; bottom: 128px; }
   .has-pane .fw-zoom, .has-pane .fw-dock { display: none; }
-  .fw-dock { left: 6px; right: 6px; bottom: 58px; } .starchart:has(.fw-dock) .fw-zoom { bottom: 262px; }
-  .site-list, .game:has(> .pane) .site-list { inset: 52px 0 54px 0; padding: 58px 10px 70px; }
+  .fw-dock { left: 8px; right: 8px; bottom: 128px; } .starchart:has(.fw-dock) .fw-zoom { bottom: 326px; } .dock-note { display: none; }
+  .site-list, .game:has(> .pane) .site-list { inset: 106px 0 126px 0; padding: 2px 10px 20px; } .starchart:has(.fw-dock) .site-list { bottom: 290px; } .has-pane .site-list { bottom: 54px; }
   .list-tools { grid-template-columns: 1fr 1fr; } .list-tools label:first-child { grid-column: 1 / -1; }
   .site-list li button, .game:has(> .pane) .site-list li button { grid-template-columns: 40px 1fr auto; } .li-trait { display: none; }
   .li-owner, .li-state { grid-column: 2; margin-top: -4px; } .li-owner:empty, .li-state:empty { display: none; } .li-hops { grid-column: 3; grid-row: 1; }

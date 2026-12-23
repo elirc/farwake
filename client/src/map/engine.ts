@@ -33,7 +33,7 @@ export class ChartEngine {
   private tween: { from: number[]; t0: number; ms: number } | null = null;
   private cam: { k0: number; c0: Point; k1: number; c1: Point; t0: number; ms: number } | null = null;
   private places = new Map<string, Place>();
-  private meta = new Map<string, { ring: number; index: number; rank: number; size: LabelSize; wide: boolean }>();
+  private meta = new Map<string, { ring: number; index: number; rank: number; size: LabelSize; wide: boolean; picked: boolean; clock: boolean }>();
   private moons = new Map<string, SVGGElement[]>();
   private labels = new Map<string, SVGGElement>();
   private spots = new Map<string, number>();
@@ -53,13 +53,17 @@ export class ChartEngine {
   private drag: { at: Point; moved: boolean; gap: number } | null = null;
   onZoom: (k: number) => void = () => {};
 
-  constructor(private box: HTMLElement, private svg: SVGSVGElement) {
+  private sheets: SVGSVGElement[];
+  private put = { x: 0, y: 0 };
+
+  constructor(private box: HTMLElement) {
+    this.sheets = [...box.querySelectorAll<SVGSVGElement>(':scope > svg')];
     const on = <K extends keyof HTMLElementEventMap>(t: K, f: (e: HTMLElementEventMap[K]) => void, o?: AddEventListenerOptions) => { box.addEventListener(t, f as EventListener, o); this.off.push(() => box.removeEventListener(t, f as EventListener, o)); };
-    const ro = new ResizeObserver(() => { this.w = box.clientWidth; this.h = box.clientHeight; this.drawnK = 0; this.dirty = this.relabel = true; this.kick(); });
+    const ro = new ResizeObserver(() => { this.w = box.clientWidth; this.h = box.clientHeight; this.drawnK = 0; this.dirty = this.relabel = true; if (this.started) { const p = this.texts.find((s) => s.picked); if (p) this.after = [p.id]; } this.kick(); });
     ro.observe(box);
     this.off.push(() => ro.disconnect());
     this.w = box.clientWidth; this.h = box.clientHeight;
-    on('scroll', () => { if (!this.cam) { const o = this.origin(); this.c = { x: (box.scrollLeft + this.w / 2 - o.x) / this.k, y: (box.scrollTop + this.h / 2 - o.y) / this.k }; } }, { passive: true });
+    on('scroll', () => { if (Math.abs(box.scrollLeft - this.put.x) < 1.5 && Math.abs(box.scrollTop - this.put.y) < 1.5) return; if (!this.cam && this.drawnK && box.clientWidth === this.w && box.clientHeight === this.h) { const o = this.origin(); this.c = { x: (box.scrollLeft + this.w / 2 - o.x) / this.k, y: (box.scrollTop + this.h / 2 - o.y) / this.k }; } }, { passive: true });
     on('wheel', (e) => { e.preventDefault(); const r = box.getBoundingClientRect(); this.zoomAt(this.k * Math.exp(-clamp(e.deltaY, -240, 240) * (e.ctrlKey ? 0.01 : 0.0016)), { x: e.clientX - r.left, y: e.clientY - r.top }); }, { passive: false });
     on('pointerdown', (e) => { if (e.button) return; this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.drag = { at: this.middle(), moved: this.pointers.size > 1, gap: this.gap() }; });
     on('pointermove', (e) => this.move(e));
@@ -72,7 +76,7 @@ export class ChartEngine {
   destroy() { cancelAnimationFrame(this.raf); clearTimeout(this.timer); this.off.forEach((f) => f()); }
 
   // ---- Camera. The chart is a real scroll area, so focus, magnifiers and scroll-into-view all work. ----
-  get minK() { return Math.max(0.3, Math.min(this.w, this.h) / (2 * EDGE + 130)); }
+  get minK() { return Math.max(0.3, Math.min(this.w, this.h - 150) / 1660); }
   readonly maxK = 2.6;
   private origin(): Point { return { x: EDGE * this.k + this.w / 2, y: EDGE * this.k + this.h / 2 }; }
   private gap() { const [a, b] = [...this.pointers.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; }
@@ -100,7 +104,7 @@ export class ChartEngine {
     this.k = k; this.cam = null; this.dirty = this.relabel = true;
     this.kick();
   }
-  zoomBy(f: number) { const s = this.safe(); this.glide(this.k * f, this.towards(this.world({ x: (s.l + s.r) / 2, y: (s.t + s.b) / 2 }), clamp(this.k * f, this.minK, this.maxK))); }
+  zoomBy(f: number) { if (this.k * f <= this.minK * 1.05) { this.glide(this.minK, this.towards({ x: 0, y: 0 }, this.minK)); return; } const s = this.safe(); this.glide(this.k * f, this.towards(this.world({ x: (s.l + s.r) / 2, y: (s.t + s.b) / 2 }), clamp(this.k * f, this.minK, this.maxK))); }
   private world(p: Point): Point { return { x: this.c.x + (p.x - this.w / 2) / this.k, y: this.c.y + (p.y - this.h / 2) / this.k }; }
   /** The camera centre that puts a world point in the middle of the uncovered part of the chart. */
   private towards(p: Point, k: number): Point { const s = this.safe(); return { x: p.x - ((s.l + s.r) / 2 - this.w / 2) / k, y: p.y - ((s.t + s.b) / 2 - this.h / 2) / k }; }
@@ -121,12 +125,14 @@ export class ChartEngine {
       else if (p.classList.contains('left')) s.l = Math.max(s.l, r.right - o.left);
       else s.r = Math.min(s.r, r.left - o.left - 56);
     }
+    const dock = document.querySelector('.fw-dock')?.getBoundingClientRect();
+    if (dock?.height) s.b = Math.min(s.b, dock.top - o.top);
     return s.b - s.t < 90 || s.r - s.l < 90 ? { l: 0, t: 0, r: this.w, b: this.h } : s;
   }
   private screen(p: Point): Point { return { x: (p.x - this.c.x) * this.k + this.w / 2, y: (p.y - this.c.y) * this.k + this.h / 2 }; }
   centreOn(id: string, k = this.k) {
     const p = this.places.get(id);
-    if (p) this.glide(k, this.towards({ x: p.x * 0.9, y: p.y * 0.9 }, clamp(k, this.minK, this.maxK)), 520);
+    if (p) this.glide(k, this.towards({ x: p.x * 0.76, y: p.y * 0.76 }, clamp(k, this.minK, this.maxK)), 520);
   }
   /** Brings a moon out from under a panel or in from off the edge; otherwise leaves the view alone. */
   reveal(id: string) {
@@ -136,7 +142,7 @@ export class ChartEngine {
     if (q.x < s.l + m || q.x > s.r - m || q.y < s.t + m || q.y > s.b - m) this.glide(this.k, this.towards(p, this.k));
   }
   /** Shows a whole route, zooming out only if it must. */
-  fit(ids: string[]) {
+  private fit(ids: string[]) {
     const pts = ids.map((i) => this.places.get(i)).filter((p) => !!p);
     if (!pts.length) return;
     const b = { l: Math.min(...pts.map((p) => p.x)), r: Math.max(...pts.map((p) => p.x)), t: Math.min(...pts.map((p) => p.y)), b: Math.max(...pts.map((p) => p.y)) };
@@ -145,6 +151,9 @@ export class ChartEngine {
     const k = Math.min(this.k, (s.r - s.l - 2 * m) / Math.max(1, b.r - b.l), (s.b - s.t - 2 * m) / Math.max(1, b.b - b.t));
     this.glide(k, this.towards({ x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 }, clamp(k, this.minK, this.maxK)), 520);
   }
+  /** Once the rings come to rest, make sure these moons can be seen. */
+  settleOn(ids: string[]) { this.after = ids; this.kick(); }
+  private after: string[] | null = null;
   /** The nearest moon in the direction of an arrow key. */
   neighbour(id: string, dx: number, dy: number): string | null {
     const o = this.places.get(id)!;
@@ -160,12 +169,12 @@ export class ChartEngine {
 
   // ---- Data ----
   /** Called after each render: finds the elements and what they stand for. */
-  bind(d: { sites: { id: string; ring: number; index: number; rank: number; name: string; owner: string; trait: string; wide: boolean }[]; fleets: Fleet[]; threats: Threat[]; route: string[] | null; home: string; k0: number }) {
+  bind(d: { sites: { id: string; ring: number; index: number; rank: number; picked: boolean; name: string; owner: string; trait: string; wide: boolean }[]; fleets: Fleet[]; threats: Threat[]; route: string[] | null; home: string; k0: number }) {
     this.moons.clear(); this.labels.clear(); this.els.clear();
-    for (const e of this.svg.querySelectorAll<SVGGElement>('[data-m]')) { const id = e.dataset.m!; this.moons.set(id, [...(this.moons.get(id) ?? []), e]); }
-    for (const e of this.svg.querySelectorAll<SVGGElement>('[data-l]')) this.labels.set(e.dataset.l!, e);
-    for (const e of this.svg.querySelectorAll<SVGGraphicsElement>('[data-e]')) this.els.set(e.dataset.e!, e);
-    this.bridges = [...this.svg.querySelectorAll<SVGGElement>('[data-bridge]')];
+    for (const e of this.box.querySelectorAll<SVGGElement>('[data-m]')) { const id = e.dataset.m!; this.moons.set(id, [...(this.moons.get(id) ?? []), e]); }
+    for (const e of this.box.querySelectorAll<SVGGElement>('[data-l]')) this.labels.set(e.dataset.l!, e);
+    for (const e of this.box.querySelectorAll<SVGGraphicsElement>('[data-e]')) this.els.set(e.dataset.e!, e);
+    this.bridges = [...this.box.querySelectorAll<SVGGElement>('[data-bridge]')];
     this.fleets = d.fleets; this.threats = d.threats; this.route = d.route;
     this.texts = d.sites;
     this.measure();
@@ -184,7 +193,7 @@ export class ChartEngine {
   private measure() {
     for (const s of this.texts) {
       this.meta.set(s.id, {
-        ring: s.ring, index: s.index, rank: s.rank, wide: s.wide,
+        ring: s.ring, index: s.index, rank: s.rank, wide: s.wide, picked: s.picked, clock: s.owner.startsWith('88'),
         size: { name: widthOf(s.name, s.wide ? "700 15.5px 'Alegreya'" : "500 14px 'Alegreya Sans'"), owner: s.owner ? widthOf(s.owner, "500 12.5px 'Alegreya Sans'") : 0, trait: widthOf(s.trait, "400 12.5px 'Alegreya Sans'") + 15 },
       });
     }
@@ -212,7 +221,7 @@ export class ChartEngine {
       this.dirty = true;
       if (p === 1) { this.tween = null; this.relabel = true; }
     }
-    this.svg.classList.toggle('turning', !!this.tween);
+    this.box.classList.toggle('turning', !!this.tween);
     if (this.cam) {
       const p = Math.min(1, (t - this.cam.t0) / this.cam.ms), e = ease(p), { k0, k1, c0, c1 } = this.cam;
       this.k = k0 + (k1 - k0) * e;
@@ -225,6 +234,7 @@ export class ChartEngine {
     this.drawFleets();
     if (this.relabel && !this.tween) { this.relabel = false; this.layLabels(); }
     this.dirty = false;
+    if (this.after && !this.tween && !this.cam) { const ids = this.after; this.after = null; if (ids.length > 1 && ids[0] !== ids[1]) this.fit(ids); else this.reveal(ids[0]); }
     const s = snapshot.value!, flying = !forecastAt.value && !s.paused && this.fleets.some((f) => f.state === 'outbound' || f.state === 'returning');
     if (this.tween || this.cam) this.kick();
     else this.timer = window.setTimeout(() => this.kick(), flying && s.speed > 5 ? 33 : 1000);
@@ -234,13 +244,13 @@ export class ChartEngine {
     const k = this.k, W = 2 * EDGE * k + this.w, H = 2 * EDGE * k + this.h;
     if (k !== this.drawnK) {
       this.drawnK = k;
-      this.svg.setAttribute('width', String(W)); this.svg.setAttribute('height', String(H));
-      this.svg.setAttribute('viewBox', `${-W / 2 / k} ${-H / 2 / k} ${W / k} ${H / k}`);
-      this.svg.dataset.z = k < 0.5 ? '0' : k < 1.05 ? '1' : k < 1.6 ? '2' : '3';
+      for (const s of this.sheets) { s.setAttribute('width', String(W)); s.setAttribute('height', String(H)); s.setAttribute('viewBox', `${-W / 2 / k} ${-H / 2 / k} ${W / k} ${H / k}`); }
+      this.box.dataset.z = k < 0.5 ? '0' : k < 1.05 ? '1' : k < 1.6 ? '2' : '3';
       this.onZoom(k);
     }
     this.box.scrollLeft = W / 2 + this.c.x * k - this.w / 2;
     this.box.scrollTop = H / 2 + this.c.y * k - this.h / 2;
+    this.put = { x: this.box.scrollLeft, y: this.box.scrollTop };
   }
 
   private place() {
@@ -278,16 +288,34 @@ export class ChartEngine {
     for (const key of ['route-a', 'route-b']) this.els.get(key)?.setAttribute('d', this.route ? this.line(this.route) : '');
   }
 
+  private names: Rect[] = [];
+  /** Clocks beside fleets take whichever side is clear of names and of each other; in a crush the less urgent ones wait. */
+  private layClocks(marks: { key: string; p: Point; first: string }[]) {
+    const k = this.k, spots: Record<string, [number, number, string, number, number]> = { right: [19, 4.5, 'start', 17, -9], left: [-19, 4.5, 'end', -85, -9], below: [0, 26, 'middle', -34, 14], above: [0, -17, 'middle', -34, -31] };
+    const discs = marks.map((m) => ({ l: m.p.x * k - 11, r: m.p.x * k + 11, t: m.p.y * k - 11, b: m.p.y * k + 11 })), used: Rect[] = [];
+    marks.forEach((m, n) => {
+      const tag = this.els.get(m.key)!.lastElementChild as SVGElement, last = tag.dataset.side;
+      const box = (s: string): Rect => { const [, , , l, t] = spots[s], x = m.p.x * k + l, y = m.p.y * k + t; return { l: x, r: x + 68, t: y, b: y + 17 }; };
+      const order = [...new Set([...(last ? [last] : []), m.first, 'right', 'left', 'below', 'above'])];
+      const side = order.find((s) => { const b = box(s); return !used.some((u) => hit(b, u)) && !this.names.some((u) => hit(b, u)) && !discs.some((u, i) => i !== n && hit(b, u)); });
+      const mute = side ? '' : '1';
+      if (tag.dataset.mute !== mute) tag.dataset.mute = mute;
+      if (!side) return;
+      used.push(box(side));
+      if (last !== side) { const [x, y, a] = spots[side]; tag.dataset.side = side; tag.setAttribute('transform', `translate(${x} ${y})`); tag.setAttribute('text-anchor', a); }
+    });
+  }
+
   private drawFleets() {
     if (forecastAt.value) return;
-    const now = worldNow(), k = this.k, put: Point[] = [], inv = 1 / k, near = 27 * this.glyph;
+    const now = worldNow(), k = this.k, marks: { key: string; p: Point; first: string }[] = [], put: Point[] = [], inv = 1 / k, near = 27 * this.glyph;
     const set = (key: string, p: Point, deg: number, flip: boolean) => {
       const e = this.els.get(key);
       if (!e) return;
       e.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${inv.toFixed(4)})`);
       (e.firstElementChild as SVGElement).setAttribute('transform', `rotate(${deg.toFixed(1)})`);
-      const tag = e.lastElementChild as SVGElement, side = flip ? '1' : '';
-      if (tag.dataset.flip !== side) { tag.dataset.flip = side; tag.setAttribute('transform', flip ? 'translate(-17 4.5)' : 'translate(17 4.5)'); tag.setAttribute('text-anchor', flip ? 'end' : 'start'); }
+      // Along a level lane the clock hangs below; otherwise it sits on the outer side.
+      marks.push({ key, p, first: Math.abs(Math.cos((deg * Math.PI) / 180)) > 0.72 ? 'below' : flip ? 'left' : 'right' });
     };
     for (const f of this.fleets) {
       const ids = f.path.map((i) => this.places.get(i)!).filter(Boolean);
@@ -309,7 +337,7 @@ export class ChartEngine {
         q = { x: base.x - Math.sin(dir) * off, y: base.y + Math.cos(dir) * off };
       }
       put.push(q);
-      set(`fleet-${f.id}`, q, (dir * 180) / Math.PI, Math.cos(dir) > 0.3 ? true : Math.cos(dir) < -0.3 ? false : q.x < 0);
+      set(`fleet-${f.id}`, q, (dir * 180) / Math.PI, q.x < 0);
     }
     const fan = new Map<string, number>();
     for (const t of this.threats) {
@@ -320,13 +348,17 @@ export class ChartEngine {
       const base = src ? this.along(to, src, 0.12) : { x: to.x * 1.1, y: to.y * 1.1 };
       const ang = Math.atan2(base.y - to.y, base.x - to.x) + ((n % 2 ? 1 : -1) * Math.ceil(n / 2) * Math.PI) / 5.5;
       const d = (near + 13 + clamp((t.arriveMs - now) / 3_600_000, 0, 1) * 62) / k;
-      set(`fleet-${t.fleetId}`, { x: to.x + Math.cos(ang) * d, y: to.y + Math.sin(ang) * d }, (ang * 180) / Math.PI + 180, Math.cos(ang) < 0);
+      set(`fleet-${t.fleetId}`, { x: to.x + Math.cos(ang) * d, y: to.y + Math.sin(ang) * d }, (ang * 180) / Math.PI + 180, to.x < 0);
     }
+    const urgent = marks.splice(marks.length - [...fan.values()].reduce((a, n) => a + n, 0));
+    this.layClocks([...urgent, ...marks]);
   }
 
   /** Greedy, most important first. A name that does not fit waits for more zoom. */
   private layLabels() {
-    const k = this.k, z = Number(this.svg.dataset.z), body = 21 * this.glyph, taken: Rect[] = [];
+    this.names = [];
+    const k = this.k, z = Number(this.box.dataset.z), body = 21 * this.glyph, taken: Rect[] = [];
+    taken.push({ l: -72 * k, r: 72 * k, t: -72 * k, b: 72 * k });
     const px = (p: Point) => ({ x: p.x * k, y: p.y * k });
     for (const [id, p] of this.places) { const q = px(p), r = this.meta.get(id)!.wide ? body : 13 * this.glyph; taken.push({ l: q.x - r, r: q.x + r, t: q.y - r, b: q.y + r }); }
     for (const e of this.bridges) {
@@ -336,11 +368,12 @@ export class ChartEngine {
     for (const [id, m] of [...this.meta].sort((a, b) => b[1].rank - a[1].rank || a[0].localeCompare(b[0]))) {
       const e = this.labels.get(id), p = this.places.get(id);
       if (!e || !p) continue;
-      const q = px(p), r = (m.wide ? 25 : 14) * this.glyph, trait = z >= 2;
-      const w = Math.max(m.size.name, z >= 1 ? m.size.owner : 0, trait ? m.size.trait : 0), h = 16 + (z >= 1 && m.size.owner ? 14 : 0) + (trait ? 15 : 0);
-      const boxes: [number, number, string][] = [[r, -h / 2, 'start'], [-r, -h / 2, 'end'], [0, r - 3, 'middle'], [0, -r - h + 3, 'middle']];
+      const q = px(p), trait = z >= 2, r = (m.picked ? 41 : m.wide ? (trait ? 29 : 25) : trait ? 23 : 14) * this.glyph;
+      const w = Math.max(m.size.name, z >= 1 || m.clock ? m.size.owner : 0, trait ? m.size.trait : 0), h = 16 + ((z >= 1 || m.clock) && m.size.owner ? 14 : 0) + (trait ? 15 : 0);
+      const boxes: [number, number, string][] = [[r, -h / 2, 'start'], [-r, -h / 2, 'end'], [0, r - 3, 'middle'], [0, -r - h + 3, 'middle'], [r * 0.72, r * 0.6, 'start'], [-r * 0.72, r * 0.6, 'end'], [r * 0.72, -r * 0.6 - h, 'start'], [-r * 0.72, -r * 0.6 - h, 'end']];
       const out = Math.atan2(p.x, -p.y), sideways = Math.abs(Math.sin(out)) > 0.62;
       const order = sideways ? (p.x > 0 ? [0, 2, 3, 1] : [1, 2, 3, 0]) : p.y > 0 ? [2, 0, 1, 3] : [3, 0, 1, 2];
+      order.push(...(p.x > 0 ? [4, 6, 5, 7] : [5, 7, 4, 6]));
       const last = this.spots.get(id);
       if (last !== undefined) order.sort((a, b) => (b === last ? 1 : 0) - (a === last ? 1 : 0));
       const rect = (i: number): Rect => { const [x, y, a] = boxes[i], l = q.x + x - (a === 'start' ? 0 : a === 'end' ? w : w / 2); return { l: l - 3, r: l + w + 3, t: q.y + y - 1, b: q.y + y + h + 1 }; };
@@ -351,6 +384,7 @@ export class ChartEngine {
       if (spot === undefined) { this.spots.delete(id); continue; }
       this.spots.set(id, spot);
       taken.push(rect(spot));
+      this.names.push(rect(spot));
       const [x, y, a] = boxes[spot], inner = e.firstElementChild as SVGGElement;
       inner.setAttribute('transform', `translate(${x.toFixed(1)} ${(y + 12.5).toFixed(1)})`);
       inner.setAttribute('text-anchor', a);

@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
-import { localTime, siteName, span } from '../core/format';
+import { siteName, span } from '../core/format';
 import { activeColony, forecastAt, now, rules, select, selected, view } from '../core/store';
 import type { Site } from '../core/types';
+import { clockTime } from './clock';
 import { captain, kindText, spoken } from './describe';
 import { OwnerMark, relationOf, SiteGlyph, TraitGlyph } from './glyphs';
 import { ringNames } from './orbit';
@@ -33,14 +34,14 @@ export function SiteList() {
         <label><span>Show</span><select value={kind} onChange={(e) => setKind(e.currentTarget.value as Kind)}>{kinds.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
         <label><span>Order by</span><select value={sort} onChange={(e) => setSort(e.currentTarget.value as 'hops')}><option value="hops">Distance</option><option value="name">Name</option><option value="ring">Ring</option></select></label>
       </div>
-      <p class="list-note">{rows.length} {rows.length === 1 ? 'site' : 'sites'}. Hops from {siteName(from)}{at == null ? ' now' : ` as forecast for ${localTime(at)}`}.</p>
+      <p class="list-note">{rows.length} {rows.length === 1 ? 'site' : 'sites'}. Hops from {siteName(from)}{at == null ? ' now' : ` as forecast for ${clockTime(at)}`}.</p>
       <ul>
         {rows.map((s) => (
           <li key={s.id}>
             <button data-site={s.id} aria-pressed={selected.value === s.id} aria-label={spoken(s, hops.get(s.id), from)} onClick={() => select(s.id)}>
               <SiteGlyph site={s} size={38} />
               <span class="li-name"><b>{s.name}</b><small>{kindText(s)}, {ringNames[s.ring].toLowerCase()} ring</small></span>
-              <span class="li-owner">{s.ownerId ? <><OwnerMark playerId={s.ownerId} size={18} /> {captain(s.ownerId)}</> : ''}</span>
+              <span class="li-owner">{s.ownerId && s.access !== 'own' ? <><OwnerMark playerId={s.ownerId} size={18} /> {captain(s.ownerId)}</> : ''}</span>
               <span class="li-trait">{s.kind !== 'berth' && <><TraitGlyph trait={s.trait} size={16} /> {rules.value!.traits[s.trait]?.label}</>}</span>
               <span class="li-state">{at != null ? '' : s.occupation ? (s.occupation.contestedUntilMs != null ? 'Contested' : `Occupied${s.occupation.endsMs != null ? `, ${span(s.occupation.endsMs - now.value)}` : ''}`) : threatened.has(s.id) ? 'Fleet incoming' : s.intel ? `Seen ${span(now.value - s.intel.atMs)} ago` : ''}</span>
               <span class="li-hops">{s.id === from ? 'here' : <><b>{hops.get(s.id)}</b> {hops.get(s.id) === 1 ? 'hop' : 'hops'}</>}</span>

@@ -79,7 +79,7 @@ const traitPaths: Record<string, string> = {
   vaults: 'M-5-4.5H5V4.5H-5ZM-5 0H5M0 0V4.5',
   lens: 'M-6 0Q0-6 6 0Q0 6-6 0ZM0-1.7A1.7 1.7 0 1 0 0 1.7A1.7 1.7 0 1 0 0-1.7Z',
   bastion: 'M-5.5 4.5V-4.5H-2.8V-2H-1.3V-4.5H1.3V-2H2.8V-4.5H5.5V4.5Z',
-  slingshot: 'M-5.5 3.5A6 6 0 0 1 4.5-2.6M1.2-4.2L5-3L4.2 .8',
+  slingshot: 'M-5.4 4.4A7 7 0 0 1 3.6-3.4M-.4-5L4.4-3.8L3.4 1',
 };
 export const TraitShape = ({ trait }: { trait: string }) => <path class="g-trait" d={traitPaths[trait] ?? ''} />;
 

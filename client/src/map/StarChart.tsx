@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { span } from '../core/format';
-import { activeColony, drawer, forecastAt, now, rules, select, selected, view } from '../core/store';
+import { activeColony, draft, drawer, forecastAt, now, rules, select, selected, view } from '../core/store';
 import type { Fleet, Site, Threat } from '../core/types';
 import { Icon } from '../ui/bits';
 import { ChartEngine } from './engine';
@@ -35,13 +35,13 @@ function Moon({ site, support }: { site: Site; support: number }) {
   const v = view.value!, sos = v.alliance?.sos.some((x) => x.siteId === site.id), rally = v.alliance?.rally?.siteId === site.id, ping = v.alliance?.pings.some((x) => x.siteId === site.id);
   return (
     <g data-m={site.id} class={`moon ${selected.value === site.id ? 'picked' : ''}`}>
-      {selected.value === site.id && <path class="reticle" d="M-31-20V-31H-20M31-20V-31H20M-31 20V31H-20M31 20V31H20" />}
+      {selected.value === site.id && <path class="reticle" d="M-34-22V-34H-22M34-22V-34H22M-34 22V34H-22M34 22V34H22" />}
       {site.occupation && <OrbitMark site={site} />}
       <SiteShape site={site} />
-      {site.kind !== 'berth' && <g class="trait-mark" transform="translate(17 15)"><circle r="8.6" /><g transform="scale(.92)"><TraitShape trait={site.trait} /></g></g>}
+      {site.kind !== 'berth' && <g class="trait-mark" transform={site.kind === 'outpost' ? 'translate(13 -12)' : 'translate(18 -15)'}><circle r="8.6" /><g transform="scale(.92)"><TraitShape trait={site.trait} /></g></g>}
       {support > 0 && <g class="support-mark live" transform="translate(-18 16)"><path d="M-7-7H7V1Q6.5 5.5 0 8Q-6.5 5.5-7 1Z" /><path class="tick" d="M-3-1L-.6 2L3.6-3.6" /></g>}
-      {sos ? <g class="call sos live" transform="translate(20 -21)"><path d="M0-9L9.5 7.500H-9.500Z" /><path class="bang" d="M0-3V2M0 5V5.2" /></g>
-        : rally || ping ? <g class={`call live ${rally ? 'rally' : ''}`} transform="translate(17 -30)"><path d="M0 12V-6L11-1.500L0 3" /></g> : null}
+      {sos ? <g class="call sos live" transform="translate(0 -36)"><path d="M0-9L9.5 7.5H-9.5Z" /><path class="bang" d="M0-3V2M0 5V5.2" /></g>
+        : rally || ping ? <g class={`call live ${rally ? 'rally' : ''}`} transform="translate(-3 -38)"><path d="M0 12V-6L11-1.5L0 3" /></g> : null}
     </g>
   );
 }
@@ -55,7 +55,7 @@ const ownerLine = (s: Site) => (s.occupation ? '88 h 88 m left' : s.access === '
 function Label({ site }: { site: Site }) {
   const owner = ownerLine(site), rel = relationOf(site);
   return (
-    <g data-l={site.id} class={`label l-${rel} ${wide(site) ? 'wide' : ''} ${site.kind === 'berth' ? 'faint' : ''}`}>
+    <g data-l={site.id} class={`label l-${rel} ${wide(site) ? 'big' : ''} ${site.kind === 'berth' ? 'faint' : ''}`}>
       <g>
         <text class="name">{site.name}</text>
         {site.occupation ? <OrbitClock site={site} /> : owner && <text class="owner" y="14">{owner}</text>}
@@ -82,7 +82,7 @@ function FleetMark({ fleet: f }: { fleet: Fleet }) {
 function ThreatMark({ threat: t }: { threat: Threat }) {
   return (
     <g data-e={`fleet-${t.fleetId}`} class={`threat-mark ${pointedFleet.value === t.fleetId ? 'pointed' : ''}`} onClick={() => select(t.targetId)}>
-      <g><path class="wedge" d="M15 0L-8-11.500L-3.5 0L-8 11.500Z" /><path class="echo" d="M-12-10.500L-8 0L-12 10.500M-17-8.500L-13.8 0L-17 8.5" /></g>
+      <g><path class="wedge" d="M15 0L-8-11.5L-3.5 0L-8 11.5Z" /><path class="echo" d="M-12-10.5L-8 0L-12 10.5M-17-8.5L-13.8 0L-17 8.5" /></g>
       <text class="eta"><Left to={t.arriveMs} /></text>
     </g>
   );
@@ -90,7 +90,7 @@ function ThreatMark({ threat: t }: { threat: Threat }) {
 
 export function StarChart() {
   const v = view.value!, r = rules.value!;
-  const box = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null), engine = useRef<ChartEngine | null>(null);
+  const box = useRef<HTMLDivElement>(null), engine = useRef<ChartEngine | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const future = forecastAt.value != null, moving = v.fleets.filter((f) => ['outbound', 'returning', 'adrift'].includes(f.state));
   const threatened = new Set(v.threats.map((t) => t.targetId));
@@ -99,7 +99,7 @@ export function StarChart() {
   const home = activeColony.value ?? v.me.homeId, stop = selected.value ?? focus ?? home, hops = hopsAway.value;
 
   useLayoutEffect(() => {
-    const e = engine.current = new ChartEngine(box.current!, svg.current!);
+    const e = engine.current = new ChartEngine(box.current!);
     return () => { e.destroy(); engine.current = null; };
   }, []);
   // After every render: hand the engine the new facts and the new elements.
@@ -107,21 +107,27 @@ export function StarChart() {
     const e = engine.current!;
     e.scrub = scrubbing.value;
     e.bind({
-      sites: v.sites.map((s) => ({ id: s.id, ring: s.ring, index: s.index, name: s.name, owner: ownerLine(s), trait: r.traits[s.trait]?.label ?? '', wide: wide(s), rank: rank(s, home, threatened) })),
+      sites: v.sites.map((s) => ({ id: s.id, ring: s.ring, index: s.index, name: s.name, owner: ownerLine(s), trait: r.traits[s.trait]?.label ?? '', wide: wide(s), rank: rank(s, home, threatened), picked: s.id === selected.value })),
       fleets: moving, threats: v.threats, route: future ? null : preview.value, home, k0: innerWidth <= 760 ? 0.62 : 0.82,
     });
   });
   // Panels open in the same commit, so wait a frame before measuring what they cover.
-  useEffect(() => { const s = selected.value; if (!s) return; const f = requestAnimationFrame(() => engine.current?.reveal(s)); return () => cancelAnimationFrame(f); }, [selected.value]);
+  useEffect(() => { const s = selected.value; if (!s) return; const f = requestAnimationFrame(() => engine.current?.settleOn([s])); return () => cancelAnimationFrame(f); }, [selected.value]);
   const routeKey = preview.value?.join();
-  useEffect(() => { if (!routeKey) return; const f = requestAnimationFrame(() => engine.current?.fit(routeKey.split(','))); return () => cancelAnimationFrame(f); }, [routeKey]);
+  useEffect(() => { if (!routeKey) return; const f = requestAnimationFrame(() => engine.current?.settleOn(routeKey.split(','))); return () => cancelAnimationFrame(f); }, [routeKey]);
+
+  // A forecast moves every moon, so keep the two the player cares about in sight once they settle.
+  const lastAt = useRef<number | null>(null);
+  useEffect(() => { if (lastAt.current !== forecastAt.value) engine.current?.settleOn([home, selected.value ?? home]); lastAt.current = forecastAt.value; }, [forecastAt.value]);
+  // Composing an order is about the present: put the scrubber away.
+  useEffect(() => { if (draft.value) scrubbing.value = false; }, [draft.value]);
 
   const onKey = (e: KeyboardEvent, id: string) => {
     const dir = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key];
     if (dir) {
       e.preventDefault();
       const next = engine.current!.neighbour(id, ...dir);
-      if (next) { setFocus(next); svg.current!.querySelector<SVGGElement>(`[data-site="${next}"]`)?.focus({ preventScroll: true }); engine.current!.reveal(next); }
+      if (next) { setFocus(next); box.current!.querySelector<SVGGElement>(`[data-site="${next}"]`)?.focus({ preventScroll: true }); engine.current!.reveal(next); }
     } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(id); }
     else if (e.key === '+' || e.key === '=') engine.current!.zoomBy(1.35);
     else if (e.key === '-') engine.current!.zoomBy(1 / 1.35);
@@ -132,7 +138,8 @@ export function StarChart() {
   return (
     <div class={`starchart ${future ? 'forecast' : ''} ${listMode.value ? 'as-list' : ''}`}>
       <div class="sky" ref={box}>
-        <svg ref={svg} role="group" aria-label="Orbital chart. Arrow keys move between moons, Enter opens one, plus and minus zoom, Home returns to your colony.">
+        {/* Separate sheets, so moving fleets and ticking clocks never repaint the engraving beneath them. */}
+        <svg class="sheet" aria-hidden="true">
           <Plate hours={r.ringPeriodsHours} />
           <g class="bridge-names" aria-hidden="true">{bridgeLabels.map((b) => <g key={b.key} data-bridge data-slot={b.slot} data-r={b.r}><text text-anchor={b.slot % 10 === 0 ? 'start' : 'middle'}>{b.text}</text></g>)}</g>
           <g class="routes live" aria-hidden="true">
@@ -140,13 +147,17 @@ export function StarChart() {
             {v.threats.filter((t) => t.originId).map((t) => <path key={t.fleetId} data-e={`path-${t.fleetId}`} class="fpath p-threat" />)}
             <path data-e="route-a" class="route-a" /><path data-e="route-b" class="route-b" />
           </g>
-          <g aria-hidden="true">{v.sites.map((s) => <Moon key={s.id} site={s} support={support.get(s.id) ?? 0} />)}</g>
-          <g aria-hidden="true" class="labels">{v.sites.map((s) => <Label key={s.id} site={s} />)}</g>
-          <g class="fleets live" aria-hidden="true">{moving.map((f) => <FleetMark key={f.id} fleet={f} />)}{v.threats.map((t) => <ThreatMark key={t.fleetId} threat={t} />)}</g>
-          <g>{v.sites.map((s) => (
+        </svg>
+        <svg class="sheet over" aria-hidden="true">
+          <g>{v.sites.map((s) => <Moon key={s.id} site={s} support={support.get(s.id) ?? 0} />)}</g>
+          <g class="labels">{v.sites.map((s) => <Label key={s.id} site={s} />)}</g>
+        </svg>
+        <svg class="sheet over" aria-hidden="true"><g class="fleets live">{moving.map((f) => <FleetMark key={f.id} fleet={f} />)}{v.threats.map((t) => <ThreatMark key={t.fleetId} threat={t} />)}</g></svg>
+        <svg class="sheet over" role="group" aria-label="Orbital chart. Arrow keys move between moons, Enter opens one, plus and minus zoom, Home returns to your colony.">
+          {v.sites.map((s) => (
             <g key={s.id} data-m={s.id} data-hit="1" data-site={s.id} class="hit" role="button" tabIndex={s.id === stop ? 0 : -1} aria-pressed={selected.value === s.id}
               aria-label={spoken(s, hops.get(s.id), activeColony.value)} onClick={() => select(s.id)} onKeyDown={(e) => onKey(e, s.id)} onFocus={() => setFocus(s.id)}><circle r="23" /></g>
-          ))}</g>
+          ))}
         </svg>
       </div>
       {future && <div class="fw-frame" aria-hidden="true" />}

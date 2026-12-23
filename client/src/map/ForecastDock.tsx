@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
-import { localTime, siteName, span, utcTime } from '../core/format';
+import { siteName, span } from '../core/format';
 import { activeColony, forecastAt, now, selected, view } from '../core/store';
+import { clockTime, utcToo } from './clock';
 import { hopsFrom, turnsBetween, turnText } from './orbit';
 import { scrubbing } from './state';
 
@@ -21,7 +22,7 @@ export function ForecastDock() {
       <div class="dock-head">
         {at == null
           ? <p><strong>The present.</strong> <span class="dock-note">Pull the marker to see where the moons will stand.</span></p>
-          : <p role="status"><strong>Forecast for {localTime(at)}</strong> <span class="mono">({utcTime(at)}), in {span(at - t)}</span></p>}
+          : <p role="status"><strong>Forecast for {clockTime(at)}</strong><span class="mono">{utcToo(at) && ` (${utcToo(at)})`}, {span(at - t)} from now</span></p>}
         <button class={at == null ? 'quiet' : 'primary'} onClick={() => { forecastAt.value = null; if (at == null) scrubbing.value = false; }}>{at == null ? 'Close' : 'Back to now'}</button>
       </div>
       <div class="dock-track">
@@ -29,7 +30,7 @@ export function ForecastDock() {
         <div class="dock-range">
           <input type="range" min={0} max={DAY} step={STEP} value={at == null ? 0 : at - t} aria-label="Hours ahead" aria-valuetext={at == null ? 'Now' : `In ${span(at - t)}`} onInput={(e) => set(t + Number(e.currentTarget.value))} />
           <div class="dock-turns">
-            {turns.map((x) => <button key={x.at} class={at != null && Math.abs(at - x.at) < 1000 ? 'on' : ''} style={{ left: `${((x.at - t) / DAY) * 100}%` }} title={`${turnText(x.rings)} ${localTime(x.at)}`} aria-label={`${turnText(x.rings)} in ${span(x.at - t)}`} onClick={() => set(x.at)}>{x.rings.map((r) => ['I', 'M', 'O'][r]).join('')}</button>)}
+            {turns.map((x) => <button key={x.at} class={at != null && Math.abs(at - x.at) < 1000 ? 'on' : ''} style={{ left: `${((x.at - t) / DAY) * 100}%` }} title={`${turnText(x.rings)} ${clockTime(x.at)}`} aria-label={`${turnText(x.rings)} in ${span(x.at - t)}`} onClick={() => set(x.at)}>{x.rings.map((r) => ['I', 'M', 'O'][r]).join('')}</button>)}
           </div>
         </div>
         <button class="quiet" aria-label="Next ring turn" disabled={!next} onClick={() => next && set(next.at)}>›</button>

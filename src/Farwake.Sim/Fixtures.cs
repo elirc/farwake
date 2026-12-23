@@ -73,8 +73,72 @@ public static partial class Fixtures
     public static (WorldState State, string CreatorSeat) Create(string name) => name switch
     {
         "cinder-crossing" => (CinderCrossing(), SeatA),
+        "first-wake" => (FirstWake(), SeatA),
+        "long-frontier" => (LongFrontier(), SeatA),
         _ => throw new RuleException("no_such_fixture", "There is no such sandbox."),
     };
+}
+
+public static partial class Fixtures
+{
+    /// <summary>
+    /// The guided sandbox. The newcomer's home and the target lie two hops apart on the same ring, so no turn of the rings can part them; the
+    /// rival's home is six hops beyond, so its relief takes an hour. It starts at 01:00. At 07:00 the middle ring turns and brings the home to
+    /// a bridge, which puts Little Orrery one hop away instead of five. The rival is poor on purpose: a slow reader must not meet a stronger one.
+    /// </summary>
+    public static WorldState FirstWake()
+    {
+        var s = Generation.Create(new WorldOptions("First Wake", 11, 1, 0, Sandbox: true, RestWindows: false));
+        s.RingOffsets = [0, 16, 0];
+        Warp(s, 3_600_000);
+        foreach (var site in s.Sites.Values.Where(x => x.Kind == SiteKind.Berth)) { site.Kind = SiteKind.Outpost; site.Trait = "vein"; }
+        Seat(s, SeatA, "Ansa", "M05", new() { ["raider"] = 20, ["interceptor"] = 24, ["anchor"] = 2, ["scout"] = 3, ["hauler"] = 2 });
+        Seat(s, SeatC, "Captain Marl", "M13", new() { ["raider"] = 11, ["scout"] = 1 }, rival: true);
+        var den = s.Sites["M13"].Colony!;
+        foreach (var k in Structure.All) den.Levels[k] = 1;
+        (den.Levels[Structure.Shipyard], den.AlloyFx, den.PropellantFx) = (2, Fx.Of(150), Fx.Of(300));
+        var target = Give(s, "M07", SeatC, new() { ["interceptor"] = 6 }, 1, 500, 350);
+        target.Trait = "slipways";
+        target.Colony!.Levels[Structure.Shipyard] = 2;
+        Give(s, "O05", null, new() { ["interceptor"] = 3 }, 2, 700, 500).Trait = "seep";
+        Relays(s, "I15", "M00", "O15");
+        new Simulation(s).WakeRivals();
+        return s;
+    }
+
+    /// <summary>Puts the three relays where the story wants them, held by independents as in an ordinary world. A generated one may lie under somebody's colony.</summary>
+    private static void Relays(WorldState s, params string[] sites)
+    {
+        foreach (var site in s.Sites.Values) site.Relay = false;
+        foreach (var id in sites)
+        {
+            var site = Give(s, id, null, new() { ["interceptor"] = 24 }, 3, 400, 300);
+            (site.Relay, site.Trait) = (true, "bastion");
+        }
+    }
+
+    /// <summary>A war already under way: one captain with an absent ally between three settled rivals. For testing the middle of a game, and for company.</summary>
+    public static WorldState LongFrontier()
+    {
+        var s = Generation.Create(new WorldOptions("Long Frontier", 23, 1, 0, Sandbox: true, RestWindows: false));
+        Warp(s, 12 * 3_600_000L);
+        foreach (var site in s.Sites.Values.Where(x => x.Kind == SiteKind.Berth)) { site.Kind = SiteKind.Outpost; site.Trait = "seep"; }
+        Realm(SeatA, "Ansa", false, "M05", "M06", "O05", "I04");
+        Realm(SeatB, "Brel", false, "M01", "M02", "O01");
+        Realm("rival-1", "Magistrate Orlo", true, "I10", "I11", "M10", "I09");
+        Realm("rival-2", "Captain Marl", true, "O11", "O12", "M12", "O10");
+        Realm("rival-3", "The Gilt Company", true, "M16", "M17", "O17", "I16");
+        Relays(s, "I00", "M08", "O08");
+        Ally(s, "Lantern Compact", "LMP", SeatA, SeatB);
+        new Simulation(s).WakeRivals();
+        return s;
+
+        void Realm(string id, string name, bool rival, string home, params string[] others)
+        {
+            Seat(s, id, name, home, new() { ["raider"] = 16, ["interceptor"] = 18, ["anchor"] = 1, ["scout"] = 3, ["hauler"] = 2 }, rival);
+            foreach (var o in others) Give(s, o, id, new() { ["interceptor"] = 9, ["raider"] = 2 }, 3, 1100, 800);
+        }
+    }
 }
 
 public sealed partial class Simulation
