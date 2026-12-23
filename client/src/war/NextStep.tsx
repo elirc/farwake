@@ -1,7 +1,7 @@
 import { playerName, span } from '../core/format';
 import { compose, myColonies, now, select } from '../core/store';
 import type { Site } from '../core/types';
-import { SosButton } from '../colony/sos';
+import { SosButton } from '../alliance/AlliancePane';
 import { standing } from '../colony/marks';
 
 /** What a reader can do about it now. Reads the site as it is today, not as it was in the report. */

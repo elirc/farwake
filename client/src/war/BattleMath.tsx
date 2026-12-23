@@ -23,7 +23,7 @@ export function Sum({ r, guardPercent, arriving, holding, sharers }: { r: Replay
       </section>
       <section>
         <h4>What the winner loses</h4>
-        {r.losses.map((x) => <div key={x.ship}><Line left={`${x.n} ${name(x.ship, x.n)} × ${three(r.squared)} = ${fig(x.exact)}`} right={`${x.lost} lost`} />{sharers && sharers.length > 1 && x.lost > 0 && x.shares.filter((_, i) => x.shares[i] > 0).length > 0 && <p class="dim share">shared by size of contribution: {x.shares.map((n, i) => (n > 0 ? `${sharers[i]} ${n}` : '')).filter(Boolean).join(', ')}</p>}</div>)}
+        {r.losses.map((x) => <div key={x.ship}><Line left={`${x.n} ${name(x.ship, x.n)} × ${three(r.squared)} = ${x.exact.toFixed(2)}`} right={`${x.lost} lost`} />{sharers && x.from > 1 && x.lost > 0 && <p class="dim share">shared by size of contribution: {x.shares.map((n, i) => (n > 0 ? `${sharers[i]} ${n}` : '')).filter(Boolean).join(', ')}</p>}</div>)}
         <p class="dim">Rounded to the nearest whole ship; a half rounds up. {loser === holding && !r.guard.length ? 'There was nobody to lose on the other side.' : `The losing side (${loser.toLowerCase()}) loses everything it had there.`}</p>
       </section>
     </div>

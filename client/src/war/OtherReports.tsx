@@ -26,7 +26,7 @@ export function TransferView({ b, site }: { b: TransferBody; site?: Site }) {
         <h3>{to === 'you' ? `${b.siteName} is yours` : from === 'you' ? `${b.siteName} is lost` : `${b.siteName} belongs to ${winner}`}</h3>
         <p class="verdict">{to === 'you' ? 'Build and launch from it now.' : from === 'you' ? <><Who id={b.toId}>{winner}</Who> held the orbit to the end, and the title passed.</> : <>Taken from {loser}.{to === 'ally' && ' Your alliance has another port.'}</>}</p>
         {still && <button class="primary big" onClick={() => select(b.siteId)}>Open {b.siteName}</button>}
-        {still && <p class="dim">Its stock is now in the top bar, and new orders leave from it until you choose another colony.</p>}
+        {still && <p class="dim">Opening it puts its stock in the top bar and makes it the place your orders leave from.</p>}
       </header>
       <section>
         <h4>{to === 'you' ? 'What you took over' : 'What went with it'}</h4>

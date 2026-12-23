@@ -1,9 +1,9 @@
-import { num, playerName, shipNames, span, total } from '../core/format';
+import { num, playerName, shipNames, total } from '../core/format';
 import { rules } from '../core/store';
 import type { Site } from '../core/types';
 import { OwnerMark, ShipGlyph } from '../map/glyphs';
 import { Who, standing } from '../colony/marks';
-import { stamp } from '../colony/stock';
+import { length, stamp } from '../colony/stock';
 import { Powers, Sum } from './BattleMath';
 import { decisive, disagreements, inOrder, replay, type Battle, type Force } from './math';
 import { NextStep } from './NextStep';
@@ -84,9 +84,9 @@ function Clock({ b }: { b: BattleBody }) {
   return (
     <>
       <span class={`clockline ${broken ? 'broken' : ''}`} aria-hidden="true"><i style={{ width: `${Math.max(1, (done / need) * 100)}%` }} /></span>
-      {b.kind === 'Conquest' ? <>Starts now: {span(need)} to hold. Complete at <time>{stamp(b.endsMs!)}</time> unless relief breaks it.</>
-        : broken ? <>Stood at {span(done)} of {span(need)}. All of it is lost; a new occupation starts from nothing.</>
-        : <>Stood at {span(done)} of {span(need)} and runs on from there. Complete at <time>{stamp(b.endsMs!)}</time>.</>}
+      {b.kind === 'Conquest' ? <>Starts now: {length(need)} to hold. Complete at <time>{stamp(b.endsMs!)}</time> unless relief breaks it.</>
+        : broken ? <>Stood at {length(done)} of {length(need)}. All of it is lost; a new occupation starts from nothing.</>
+        : <>Stood at {length(done)} of {length(need)} and runs on from there. Complete at <time>{stamp(b.endsMs!)}</time>.</>}
     </>
   );
 }

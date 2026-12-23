@@ -69,22 +69,24 @@ export function stamp(ms: number): string {
 }
 /** 45 min, 7 h 40 m. For figures that should not flicker every second. */
 export const rough = (ms: number) => (ms < 60_000 ? 'under a minute' : ms < HOUR ? `${Math.ceil(ms / 60_000)} min` : span(Math.ceil(ms / 60_000) * 60_000));
+/** 4 h, 45 min, 1 h 05 min. For lengths of time that are whole minutes by nature. */
+export const length = (ms: number) => { const m = Math.round(ms / 60_000), h = Math.floor(m / 60), r = m % 60; return !h ? `${m} min` : r ? `${h} h ${String(r).padStart(2, '0')} min` : `${h} h`; };
 export const minutes = (m: number) => (m % 60 === 0 ? `${m / 60} ${m === 60 ? 'hour' : 'hours'}` : `${m} minutes`);
 
 // ---- What needs a decision ----
-export interface Need { text: string; tone: 'foe' | 'threat' | 'plain' }
+export interface Need { text: string; tone: 'foe' | 'threat' | 'plain'; /** Allies could do something about it. */ help?: boolean }
 export function needsOf(s: Site): Need[] {
   const c = s.colony, out: Need[] = [];
   if (!c) return out;
   const o = s.occupation;
   if (o) out.push({ tone: 'foe', text: `Occupied by ${playerName(o.occupierId)}. ${o.contestedUntilMs != null ? `Contested, decided in ${span(o.contestedUntilMs - now.value)}` : o.endsMs != null ? `Lost in ${span(o.endsMs - now.value)} unless relieved` : 'Clock paused'}` });
   const threats = view.value!.threats.filter((t) => t.targetId === s.id && t.arriveMs > now.value);
-  if (threats.length) out.push({ tone: 'threat', text: `${threats.length === 1 ? 'Hostile fleet' : `${threats.length} hostile fleets, first`} in ${span(threats[0].arriveMs - now.value)}` });
+  if (threats.length) out.push({ tone: 'threat', help: true, text: `${threats.length === 1 ? 'Hostile fleet' : `${threats.length} hostile fleets, first`} in ${span(threats[0].arriveMs - now.value)}` });
   const full = levelsOf(c).filter((l) => l.full);
   if (full.length) out.push({ tone: 'threat', text: full.length === 2 ? 'Both stores full. All production is being lost' : `${full[0].kind === 'alloy' ? 'Alloy' : 'Propellant'} store full. Losing ${num(full[0].rate)} an hour` });
   if (!o) {
-    if (!c.builds.length && c.upgrades?.some((u) => !blockOf(c, u))) out.push({ tone: 'plain', text: 'Nothing being built, and you can afford something' });
-    if (!c.yard.length && c.ships?.some((y) => !blockOf(c, y))) out.push({ tone: 'plain', text: 'Shipyard is idle' });
+    const idle = [!c.builds.length && c.upgrades?.some((u) => !blockOf(c, u)) && 'construction', !c.yard.length && c.ships?.some((y) => !blockOf(c, y)) && 'shipyard'].filter(Boolean);
+    if (idle.length) out.push({ tone: 'plain', text: `Idle with stock to spend: ${idle.join(' and ')}` });
   }
   return out;
 }

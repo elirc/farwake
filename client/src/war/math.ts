@@ -6,7 +6,7 @@ import type { Counts, Rules } from '../core/types';
 export interface Force { fleetId?: string; ownerId?: string; before: Counts; lost: Counts; after: Counts }
 export interface Battle { arrivingWins: boolean; arrivingPower: number; holdingPower: number; guardPercent: number; ratioPermille: number; lossPermille: number; arriving: Force[]; holding: Force[] }
 export interface Term { ship: string; n: number; each: number; sum: number }
-export interface Loss { ship: string; n: number; exact: number; lost: number; shares: number[] }
+export interface Loss { ship: string; n: number; exact: number; lost: number; shares: number[]; /** How many fleets had this ship. */ from: number }
 export interface Replay {
   strike: Term[]; guard: Term[]; strikeRaw: number; guardRaw: number;
   /** Hundredths, like the stored report. */
@@ -36,7 +36,7 @@ export function replay(arriving: Pick<Force, 'before' | 'fleetId'>[], holding: P
     const own = side.map((f) => f.before[ship] ?? 0), shares = own.map((x) => Math.floor((x * lost) / n));
     const spare = lost - shares.reduce((a, b) => a + b, 0);
     own.map((x, i) => ({ i, rest: (x * lost) % n })).sort((a, b) => b.rest - a.rest || byFleet(side[a.i].fleetId, side[b.i].fleetId)).slice(0, spare).forEach((x) => { shares[x.i]++; });
-    return { ship, n, exact: w === 0 ? 0 : n * (l / w) ** 2, lost, shares };
+    return { ship, n, exact: w === 0 ? 0 : n * (l / w) ** 2, lost, shares, from: own.filter((x) => x > 0).length };
   });
   return { strike, guard, strikeRaw, guardRaw, arrivingPower, holdingPower, arrivingWins, ratio: w === 0 ? 0 : l / w, squared: w === 0 ? 0 : (l / w) ** 2, losses };
 }

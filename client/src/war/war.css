@@ -27,8 +27,8 @@
 .check { border-block: 1px solid var(--etch-dim); } .check summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font: 700 1.12rem var(--display); list-style: none; } .check summary::-webkit-details-marker { display: none; }
 .check summary::before { content: '+'; font: 600 1.1rem var(--mono); color: var(--threat); width: 14px; } .check[open] summary::before { content: '−'; } .check[open] { padding-bottom: 14px; } .check > p { margin-top: 12px; }
 .sum { display: grid; gap: 16px; } .sum h4 { margin: 0 0 4px; font: 700 1.05rem/1.2 var(--display); }
-.sum .line { display: flex; align-items: baseline; gap: 8px; font: 400 .86rem/1.65 var(--mono); } .sum .line i { flex: 1; border-bottom: 1px dotted var(--etch); min-width: 14px; } .sum .line b { font-weight: 600; white-space: nowrap; } .sum .line.strong { border-top: 1px solid var(--etch-dim); margin-top: 3px; padding-top: 2px; font-weight: 600; } .sum .share { padding-left: 18px; font-size: .92rem; }
-.next { display: grid; gap: 8px; } .next h3 { font-size: 1.22rem; }
+.sum .line { white-space: normal; display: flex; align-items: baseline; gap: 8px; font: 400 .86rem/1.65 var(--mono); } .sum .line i { flex: 1; border-bottom: 1px dotted var(--etch); min-width: 14px; } .sum .line b { font-weight: 600; white-space: nowrap; } .sum .line.strong { border-top: 1px solid var(--etch-dim); margin-top: 3px; padding-top: 2px; font-weight: 600; } .sum .share { padding-left: 18px; font-size: .92rem; }
+.next { display: grid; gap: 8px; } .report .next h3 { font-size: 1.22rem; }
 .worked { margin: 0; display: grid; gap: 14px; }
 
 .transfer header { justify-items: center; text-align: center; gap: 10px; } .transfer h3 { font-size: 2.3rem; line-height: 1.05; } .transfer.mine .verdict { color: var(--paper); font-size: 1.2rem; } .transfer .big { min-height: 48px; padding: 10px 26px; font-size: 1.1rem; }

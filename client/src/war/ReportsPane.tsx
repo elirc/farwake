@@ -52,11 +52,13 @@ function List() {
 
 function Row({ r }: { r: ReportHead }) {
   const said = verdicts.value.get(r.id), fresh = isNew(r);
-  const line = r.kind === 'scout-lost' ? 'More enemy scouts were on patrol than you sent.' : said?.replace(`${r.title}. `, '');
+  // The server tells each captain of a takeover in their own words: "X is yours. Build and launch from it now."
+  const cut = r.kind === 'transfer' && said ? said.indexOf('. ') : -1, title = cut > 0 ? said!.slice(0, cut) : r.title;
+  const line = r.kind === 'scout-lost' ? 'More enemy scouts were on patrol than you sent.' : cut > 0 ? said!.slice(cut + 2) : said === `${title}.` ? undefined : said?.replace(`${r.title}. `, '');
   return (
     <button class={`report-row ${fresh ? 'new' : ''}`} data-report={r.id} onClick={() => { openReport.value = r.id; }}>
       <KindMark kind={r.kind} />
-      <span><strong>{r.title}</strong>{line && <span class="line2">{line}</span>}</span>
+      <span><strong>{title}</strong>{line && <span class="line2">{line}</span>}</span>
       <span class="when">{fresh && <b class="threat">new</b>}<time>{ago(now.value - r.atMs)}</time></span>
     </button>
   );

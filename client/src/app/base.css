@@ -10,7 +10,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
-body { background: var(--ink-1); color: var(--paper); font: 400 16px/1.4 var(--text); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+body { background: var(--ink-1); color: var(--paper); font: 400 16px/1.4 var(--text); font-variant-numeric: lining-nums; overflow: hidden; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3 { font-family: var(--display); font-weight: 700; margin: 0; line-height: 1.15; text-wrap: balance; }
 h2 { font-size: 1.4rem; } h3 { font-size: 1.08rem; }
 p { margin: 0; text-wrap: pretty; }
@@ -46,7 +46,7 @@ hr { border: 0; border-top: 1px solid var(--etch-dim); margin: 14px 0; }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 30px; }
 
 /* Game frame: the chart is everything, instruments sit on top of it. */
-.game { position: relative; height: 100dvh; overflow: hidden; background: var(--ink-0); }
+.game { position: relative; height: 100dvh; overflow: clip; background: var(--ink-0); }
 .chart { position: absolute; inset: 0; }
 .topbar { position: absolute; inset: 0 0 auto 0; min-height: 52px; display: flex; align-items: center; gap: 18px; padding: 6px 14px; background: linear-gradient(var(--ink-0) 55%, transparent); z-index: 5; pointer-events: none; }
 .topbar > * { pointer-events: auto; }
@@ -54,7 +54,7 @@ hr { border: 0; border-top: 1px solid var(--etch-dim); margin: 14px 0; }
 .rail button { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; position: relative; background: rgb(10 17 40 / .86); }
 .rail button[aria-pressed='true'] { background: var(--ink-4); border-color: var(--threat); }
 .badge { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; border-radius: 10px; background: var(--threat); color: #1b1204; font: 600 11px/19px var(--mono); text-align: center; padding: 0 5px; }
-.pane { position: absolute; top: 60px; bottom: 74px; z-index: 6; width: 372px; background: rgb(12 20 46 / .96); border: 1px solid var(--etch-dim); border-radius: 10px; display: flex; flex-direction: column; box-shadow: 0 16px 50px rgb(0 0 0 / .45); }
+.pane { position: absolute; top: 60px; bottom: 74px; z-index: 6; width: 372px; background: #0c142e; border: 1px solid var(--etch-dim); border-radius: 10px; display: flex; flex-direction: column; box-shadow: 0 16px 50px rgb(0 0 0 / .45); }
 .pane.left { left: 72px; } .pane.right { right: 12px; }
 .pane > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 8px 10px var(--pad); border-bottom: 1px solid var(--etch-dim); }
 .pane > .body { overflow: auto; padding: var(--pad); overscroll-behavior: contain; flex: 1; }

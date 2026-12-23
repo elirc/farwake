@@ -7,7 +7,7 @@ import type { Site } from '../core/types';
 import { SiteGlyph } from '../map/glyphs';
 import { Pane, SiteLink } from '../ui/bits';
 import { StockGlyph } from './glyphs';
-import { SosButton } from './sos';
+import { SosButton } from '../alliance/AlliancePane';
 import { levelsOf, needsOf, rough, slowed, structureMs, type Need } from './stock';
 
 const query = signal('');
@@ -73,7 +73,7 @@ function Row({ s, needs }: { s: Site; needs: Need[] }) {
           <span key={l.kind} class={`meter ${l.full ? 'full' : ''}`}>
             <StockGlyph kind={l.kind} size={15} /><span class="sr">{l.kind} </span>
             <span class="mono"><b>{num(l.have)}</b><span class="dim">/{num(l.cap)}</span></span>
-            <small class={l.full ? 'threat' : 'dim'}>{l.full ? 'full' : l.fullInMs != null ? rough(l.fullInMs) : ''}</small>
+            <small class={l.full ? 'threat' : 'dim'}>{l.full ? 'full' : l.fullInMs != null ? <time>{rough(l.fullInMs)}</time> : ''}</small>
             <i class="fill" aria-hidden="true"><i style={{ width: `${Math.min(100, (l.have / l.cap) * 100)}%` }} /></i>
           </span>
         ))}
@@ -83,10 +83,10 @@ function Row({ s, needs }: { s: Site; needs: Need[] }) {
         <Work idle="Nothing building" what={b && `${structureNames[b.structure]} ${b.toLevel}`} due={b?.dueMs} left={b?.remainingMs ?? 0} whole={b ? structureMs(b.structure, b.toLevel) : 1} more={c.builds.length - 1} frozen={frozen} />
         <Work idle="Yard idle" what={y && `${y.count} ${shipNames[y.ship]?.[y.count === 1 ? 0 : 1]}`} due={y?.dueMs} left={y?.remainingMs ?? 0} whole={c.ships?.find((x) => x.ship === y?.ship)?.ms ?? 1} more={c.yard.length - 1} frozen={frozen} />
       </div>
-      <div class="cell guard" title={shipText(c.garrison)}><b class={c.guard === 0 ? 'threat' : ''}>{num(c.guard)}</b><small class="dim">guard</small></div>
+      <div class="cell guard" title={shipText(c.garrison)}><b class={c.guard === 0 ? 'threat' : ''}>{num(c.guard)}</b><small class="dim slim">guard</small></div>
       <div class="foot">
         <ul class="needs">{needs.map((n) => <li key={n.text} class={n.tone === 'plain' ? '' : n.tone}>{n.text}</li>)}</ul>
-        {needs.some((n) => n.tone === 'foe' || /Hostile|hostile/.test(n.text)) && <SosButton siteId={s.id} />}
+        {needs.some((n) => n.tone === 'foe' || n.help) && <SosButton siteId={s.id} />}
         {others.length > 0 && !frozen && <button class="quiet send" aria-expanded={sending} onClick={() => setSending(!sending)}>Send supplies</button>}
       </div>
       {sending && !frozen && <Send from={s} to={others} done={() => setSending(false)} />}

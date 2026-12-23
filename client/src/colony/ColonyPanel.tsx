@@ -2,29 +2,27 @@ import './colony.css';
 import { signal } from '@preact/signals';
 import { useId } from 'preact/hooks';
 import { num, playerName, ships as shipText, shipNames, span, structureNames, total } from '../core/format';
-import { compose, myColonies, now, order, rules, view } from '../core/store';
+import { now, order, rules, view } from '../core/store';
 import type { Fleet, Site, Upgrade, YardOption } from '../core/types';
 import { ShipGlyph } from '../map/glyphs';
-import { SosButton } from './sos';
 import { Icon } from '../ui/bits';
 import { StockGlyph, StructureGlyph } from './glyphs';
 import { Who } from './marks';
-import { affordable, balance, blockOf, levelsOf, minutes, rough, slowed, structureMs, sumOf, type Block } from './stock';
+import { affordable, balance, blockOf, length, levelsOf, minutes, rough, slowed, structureMs, sumOf, type Block } from './stock';
 
 const name = (ship: string, n = 1) => shipNames[ship]?.[n === 1 ? 0 : 1] ?? ship;
 const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-/** Everything about running one colony. Read-only when it belongs to an ally. */
+/** Everything about running one colony. Read-only when it belongs to an ally. The inspector around it says whose it is, who is coming and who holds the orbit. */
 export function ColonyPanel({ site }: { site: Site }) {
   const c = site.colony!, own = site.access === 'own';
   return (
     <div class="colony">
       <State site={site} />
-      {!own && <p class="dim">Shared by your alliance. You can look, but only {playerName(site.ownerId)} gives orders here.</p>}
       <Stores site={site} />
       {own && (
         <nav class="colony-jump" aria-label="Parts of this colony">
-          {[['structures', 'Structures'], ['ships', 'Ships'], ['garrison', 'Garrison']].map(([k, label]) => <button class="quiet" key={k} onClick={(e) => e.currentTarget.closest('.colony')?.querySelector(`[data-part="${k}"]`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>{label}</button>)}
+          {[['structures', 'Structures'], ['ships', 'Shipyard'], ['garrison', 'Garrison']].map(([k, label]) => <button class="quiet" key={k} onClick={(e) => jump(e.currentTarget, k)}>{label}</button>)}
         </nav>
       )}
       <section data-part="structures">
@@ -43,41 +41,43 @@ export function ColonyPanel({ site }: { site: Site }) {
   );
 }
 
+/** Scrolls the panel itself. scrollIntoView would also push the whole game frame. */
+function jump(from: HTMLElement, part: string) {
+  const body = from.closest<HTMLElement>('.body'), to = body?.querySelector<HTMLElement>(`[data-part="${part}"]`);
+  if (!body || !to) return;
+  body.scrollTo({ top: body.scrollTop + to.getBoundingClientRect().top - body.getBoundingClientRect().top - 54, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
 // ---- What is happening to the colony as a whole ----
 
 function State({ site }: { site: Site }) {
-  const c = site.colony!, o = site.occupation, b = balance(), t = now.value, own = site.access === 'own';
-  const elsewhere = myColonies.value.some((x) => x.id !== site.id && !x.occupation);
-  const share = b.occupationProductionPercent === 50 ? 'half' : `${b.occupationProductionPercent}%`;
+  const c = site.colony!, o = site.occupation, b = balance(), t = now.value;
+  const half = (p: number) => (p === 50 ? 'half' : `${p}%`);
   return (
     <>
       {o && (
         <section class="plight foe-rule">
-          <h3 class="foe">{o.contestedUntilMs != null ? 'The orbit is contested' : `Occupied by ${playerName(o.occupierId)}`}</h3>
-          <p>{o.contestedUntilMs != null ? <>One battle decides it in <time>{span(o.contestedUntilMs - t)}</time>. The clock is stopped until then.</>
-            : o.endsMs != null ? <>{own ? 'You lose' : `${playerName(site.ownerId)} loses`} it in <time>{span(o.endsMs - t)}</time>{o.resting && ', with the clock resting now'}. {o.guard != null && <>They hold with <b>{num(o.guard)} guard</b>, so relief needs more than <b>{num(o.guard)} strike</b>.</>}</> : 'The clock is stopped.'}</p>
+          <h3>While it is occupied</h3>
           <dl>
             <dt>Frozen</dt><dd>Building, the shipyard and every launch. Paid work keeps the time it has left.</dd>
-            <dt>Still running</dt><dd>Mine and refinery at {share} rate, into the store here. Whoever owns the colony at the end keeps the stock.</dd>
+            <dt>Running</dt><dd>Mine and refinery at {half(b.occupationProductionPercent)} rate, into the store here. Whoever owns the colony at the end keeps the stock.</dd>
+            {o.guard != null && <><dt>To break it</dt><dd>Relief with more than <b>{num(o.guard)} strike</b>, before the clock runs out.</dd></>}
           </dl>
-          <div class="row wrap">
-            {elsewhere && <button onClick={() => compose({ originId: myColonies.value.find((x) => x.id !== site.id && !x.occupation)!.id, targetId: site.id, mission: 'reinforce', side: 'owner' })}>Send relief</button>}
-            <SosButton siteId={site.id} />
-          </div>
         </section>
       )}
-      {c.unrestUntilMs != null && <p class="plight threat-rule"><b class="threat">Unrest</b> for <time>{span(c.unrestUntilMs - t)}</time>. Mine and refinery run at {b.unrestProductionPercent === 50 ? 'half' : `${b.unrestProductionPercent}%`} rate until it settles. Building and launching are not affected.</p>}
+      {c.unrestUntilMs != null && <p class="plight threat-rule"><b class="threat">Unrest</b> for <time>{span(c.unrestUntilMs - t)}</time>. Mine and refinery run at {half(b.unrestProductionPercent)} rate until it settles. Building and launching are not affected.</p>}
       {c.graceUntilMs != null && c.graceUntilMs > t && <p class="plight"><b>Newly taken.</b> Nobody can start a conquest here for <time>{span(c.graceUntilMs - t)}</time>. Raids are still possible.</p>}
     </>
   );
 }
 
+/** An own colony's stock is already in the top bar, so here it only speaks up when something is wrong. An ally's is shown in full. */
 function Stores({ site }: { site: Site }) {
-  const c = site.colony!, slow = slowed(site), ls = levelsOf(c), own = site.access === 'own';
-  const lost = ls.filter((l) => l.full);
+  const c = site.colony!, slow = slowed(site), ls = levelsOf(c), own = site.access === 'own', lost = ls.filter((l) => l.full);
+  if (own && !lost.length && !slow) return null;
   return (
     <section class="stores" aria-label="Stores">
-      {ls.map((l) => (
+      {!own && ls.map((l) => (
         <div key={l.kind} class={`meter ${l.full ? 'full' : ''}`}>
           <StockGlyph kind={l.kind} />
           <span>{upper(l.kind)}</span>
@@ -86,8 +86,8 @@ function Stores({ site }: { site: Site }) {
           <i class="fill" aria-hidden="true"><i style={{ width: `${Math.min(100, (l.have / l.cap) * 100)}%` }} /></i>
         </div>
       ))}
-      {lost.length > 0 && <p class="threat"><b>{lost.length === 2 ? 'Both stores are full.' : `The ${lost[0].kind} store is full.`}</b> {lost.map((l) => `${num(l.rate)} ${l.kind}`).join(' and ')} an hour is being thrown away.{own && ' Spend it, send it, or raise the depot.'}</p>}
-      {slow && <p class="dim">{slow.share}: {slow.why}. The rates below include it.</p>}
+      {lost.length > 0 && <p class={own ? 'plight threat-rule' : ''}><b class="threat">{lost.length === 2 ? 'Both stores are full.' : `The ${lost[0].kind} store is full.`}</b> {lost.map((l) => `${num(l.rate)} ${l.kind}`).join(' and ')} an hour is being thrown away.{own && ' Spend it, send it, or raise the depot.'}</p>}
+      {slow && own && <p class="dim">The output figures below include the {slow.share.toLowerCase()}.</p>}
     </section>
   );
 }
@@ -155,7 +155,7 @@ function Change({ before, after }: { before: string; after: string }) {
 }
 
 const Cost = ({ alloy, propellant, ms, each }: { alloy: number; propellant: number; ms: number; each?: boolean }) => (
-  <span class="cost"><span><StockGlyph kind="alloy" size={15} /><span class="mono">{num(alloy)}</span><span class="sr"> alloy</span></span><span><StockGlyph kind="propellant" size={15} /><span class="mono">{num(propellant)}</span><span class="sr"> propellant</span></span><span><Icon name="clock" size={14} /><span class="mono">{span(ms)}</span>{each && ' each'}</span></span>
+  <span class="cost"><span><StockGlyph kind="alloy" size={15} /><span class="mono">{num(alloy)}</span><span class="sr"> alloy</span></span><span><StockGlyph kind="propellant" size={15} /><span class="mono">{num(propellant)}</span><span class="sr"> propellant</span></span><span><Icon name="clock" size={14} /><time>{span(ms)}</time>{each && ' each'}</span></span>
 );
 const Why = ({ id, block }: { id: string; block: Block }) => (
   <p id={id} class="why">{block.text}{block.waitMs != null && Number.isFinite(block.waitMs) && <span class="dim">, ready in {rough(block.waitMs)}</span>}</p>
@@ -198,7 +198,7 @@ function ShipLine({ site, y }: { site: Site; y: YardOption }) {
         {y.ship === 'anchor'
           ? <p><b>The way to conquer.</b> Win a battle with an anchor still alive and it holds the orbit. After {minutes(occ.player)} ({minutes(occ.neutral)} for an independent colony) the place is yours, and one anchor is spent.</p>
           : <p>{role[y.ship]}</p>}
-        <dl class="stats"><div><dt>strike</dt><dd>{spec.strike}</dd></div><div><dt>guard</dt><dd>{spec.guard}</dd></div><div><dt>hold</dt><dd>{spec.hold}</dd></div><div><dt>min a hop</dt><dd>{spec.minutesPerHop}</dd></div></dl>
+        <dl class="stats">{([['strike', spec.strike], ['guard', spec.guard], ['hold', spec.hold], ['min/hop', spec.minutesPerHop]] as [string, number][]).filter(([, n]) => n > 0).map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{n}</dd></div>)}</dl>
         <Cost alloy={y.alloy} propellant={y.propellant} ms={y.ms} each />
         {block && <Why id={id} block={block} />}
       </div>
@@ -250,12 +250,12 @@ function Garrison({ site }: { site: Site }) {
           </tbody>
           <tfoot>
             <tr><th scope="row" colSpan={2}>Command spire {c.levels.spire ?? 0}: +{spire}%{rock > 0 && `, ${b.traits[site.trait].label.toLowerCase()}: +${rock}%`}</th><td>+{num(c.guard - base)}</td></tr>
-            <tr class="sum"><th scope="row" colSpan={2}>An attacker needs more than</th><td>{num(c.guard)}</td></tr>
+            <tr class="muster-total"><th scope="row" colSpan={2}>An attacker needs more than</th><td>{num(c.guard)}</td></tr>
           </tfoot>
         </table>
       )}
       {site.occupation && <p class="foe">The garrison was beaten when the occupation began. The bonus does not help relief.</p>}
-      <p class="dim">Sensors warn {own ? 'you' : playerName(site.ownerId)} {rough(c.sensorMinutes * 60_000)} before a hostile fleet arrives. Raiders cannot touch the last {num(c.reserve)} of each store.</p>
+      <p class="dim">Sensors warn {own ? 'you' : playerName(site.ownerId)} {length(c.sensorMinutes * 60_000)} before a hostile fleet arrives. Raiders cannot touch the last {num(c.reserve)} of each store.</p>
     </section>
   );
 }
@@ -264,7 +264,7 @@ function Support({ f }: { f: Fleet }) {
   const mine = f.ownerId === view.value!.me.id;
   return (
     <tr data-support={f.id}>
-      <th scope="row" colSpan={2}><Who id={f.ownerId}>{mine ? 'Your support' : `${playerName(f.ownerId)}'s support`}</Who>: {shipText(f.ships)}{mine && <> <button class="link" onClick={() => void order('fleet.recall', { fleetId: f.id })}>Call home</button></>}</th>
+      <th scope="row" colSpan={2}><Who id={f.ownerId}>{mine ? 'Your support' : `${playerName(f.ownerId)}'s support`}</Who>: {shipText(f.ships)}</th>
       <td>{num(sumOf(f.ships, 'guard'))}</td>
     </tr>
   );

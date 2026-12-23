@@ -16,7 +16,7 @@ export function ResourceBar() {
     <div class="resbar">
       <button class="quiet res-name" aria-expanded={open} aria-label={`${s?.name ?? 'No colony'}. Show all colonies${others ? `, ${others} in trouble` : ''}`} onClick={() => { drawer.value = open ? null : 'empire'; }}>
         <strong>{s?.name ?? 'No colony'}</strong>
-        <small class={others ? 'threat' : 'dim'}>{others ? `${others} other${others === 1 ? '' : 's'} in trouble` : myColonies.value.length === 1 ? 'your only colony' : `1 of ${myColonies.value.length} colonies`}<span aria-hidden="true"> ▾</span></small>
+        <small class={others ? 'threat' : 'dim'}><span class="wide">{others ? `${others} other${others === 1 ? '' : 's'} in trouble` : myColonies.value.length === 1 ? 'your only colony' : `1 of ${myColonies.value.length} colonies`}</span><span class="slim">{others ? `${others} in trouble` : `${myColonies.value.length} held`}</span><span aria-hidden="true"> ▾</span></small>
       </button>
       {s?.colony && levelsOf(s.colony).map((l) => <Stock key={l.kind} l={l} slow={slow} />)}
       <div class="res-command" title="Colonies you hold, occupations under way and conquest fleets in flight, against what your command spires allow">
@@ -35,8 +35,8 @@ function Stock({ l, slow }: { l: Level; slow: { share: string; why: string } | n
     <div class={`res-stock ${l.full ? 'full' : slow ? 'slow' : ''}`}>
       <StockGlyph kind={l.kind} size={22} />
       <div>
-        <span class="mono"><span class="sr">{name} </span><b>{num(l.have)}</b><span class="dim"> / {num(l.cap)}</span></span>
-        <small><span class="mono rate">{l.full ? '+0' : `+${num(l.rate)}`}/h</span><span class="state"> {state}</span></small>
+        <span class="mono"><span class="sr">{name} </span><b>{num(l.have)}</b><span class="dim cap"> / {num(l.cap)}</span></span>
+        <small><span class="mono rate">{l.full ? '+0' : `+${num(l.rate)}`}/h</span><span class="state"> {state}</span>{(l.full || slow) && <span class="slim">{l.full ? 'full' : slow!.share.split(' ')[0].toLowerCase()}</span>}</small>
         <i class="fill" aria-hidden="true"><i style={{ width: `${Math.min(100, (l.have / l.cap) * 100)}%` }} /></i>
       </div>
     </div>
@@ -49,8 +49,8 @@ function Clock() {
   const pace = !v.sandbox ? '' : s.paused ? 'Paused' : `${s.speed}×`;
   return (
     <div class="res-clock">
-      <span class="mono"><b>{stamp(now.value)}</b>{pace && <span class={s.paused ? 'threat' : 'dim'}> {pace}</span>}</span>
-      <small class="dim">{turning.length > 1 ? `${turning.join(' and ')} rings turn` : `${turning[0] ?? 'A'} ring turns`} in <span class="mono">{span(next - now.value)}</span></small>
+      <span class="mono"><b><span class="wide">{stamp(now.value)}</span><span class="slim">{stamp(now.value).split(' ').pop()}</span></b>{pace && <span class={s.paused ? 'threat' : 'dim'}> <span class="wide">{pace}</span><span class="slim" aria-hidden="true">{s.paused ? 'II' : pace}</span></span>}</span>
+      <small class="dim"><span class="wide">{turning.length > 1 ? `${turning.join(' and ')} rings turn` : `${turning[0] ?? 'A'} ring turns`} in </span><span class="slim">turn </span><span class="mono"><span class="wide">{span(next - now.value)}</span><span class="slim">{rough(next - now.value)}</span></span></small>
     </div>
   );
 }
