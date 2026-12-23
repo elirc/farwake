@@ -1,0 +1,15 @@
+bin/
+obj/
+node_modules/
+dist/
+wwwroot/
+data/
+*.db
+*.db-shm
+*.db-wal
+.vs/
+test-results/
+playwright-report/
+*.user
+*.log
+.agents/

@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Farwake.Sim/Farwake.Sim.csproj" />
+  <Project Path="src/Farwake.Server/Farwake.Server.csproj" />
+  <Project Path="tests/Farwake.Sim.Tests/Farwake.Sim.Tests.csproj" />
+  <Project Path="tests/Farwake.Server.Tests/Farwake.Server.Tests.csproj" />
+</Solution>

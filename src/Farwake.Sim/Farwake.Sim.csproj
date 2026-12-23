@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="balance.v1.json" LogicalName="balance.v1.json" />
+    <InternalsVisibleTo Include="Farwake.Sim.Tests" />
+  </ItemGroup>
+</Project>
