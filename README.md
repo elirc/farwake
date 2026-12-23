@@ -1,0 +1,61 @@
+# Farwake
+
+A persistent multiplayer strategy game for 3 to 20 friends in ordinary browsers. Capture moons, launch from them, and reach your allies in time.
+One process, one SQLite file, no outside services.
+
+## Play now
+You need the .NET 10 SDK and Node 22.12 or later.
+
+```powershell
+.\start.ps1          # Windows
+./start.sh           # macOS, Linux, Git Bash
+```
+Open **http://localhost:5280**, create an account (any name, any password of 10 or more characters; it stays on this machine) and choose
+**Start the guided sandbox**. It is private to you and runs 60 times faster than real time.
+
+An **ordinary world** runs in real time, day and night, also while every browser is closed. If the host computer is off, the world catches up in order when it returns.
+Ordinary worlds have no time controls. Sandboxes do: World panel, *Sandbox time*. Every sandbox is separate, and starting one never touches another world.
+
+## Play with friends
+1. In your world open **World**, then **Make an invitation link**. Each link works once and lasts 72 hours. You can withdraw unused links there.
+2. Your friend opens the link, creates their own account and picks a call sign. To try it alone, use a second browser or a private window: each has its own session.
+
+**Same home network.** Start with `.\start.ps1 --Urls=http://0.0.0.0:5280`, open the site yourself through your computer's network address (for example
+`http://192.168.1.20:5280`) so the links you make carry it, and send one. Your firewall may ask whether to allow it; that is your decision, nothing here changes it.
+Traffic on your network is then unencrypted, so use a password you use nowhere else.
+
+**Friends elsewhere.** The simplest private route is a mesh VPN such as Tailscale or WireGuard between your machines, using the same steps. Do not forward a port on your router
+to this server as it stands.
+
+### Before opening it to the public internet
+HTTPS through a reverse proxy, with forwarded headers configured and `AllowedHosts` set; account recovery (there is no email, so a lost password is lost); off-machine backups; abuse
+reporting and moderation for the alliance channel; per-address limits at the proxy; monitoring. It is built for one host and a group who know each other.
+
+## Look after it
+Everything is in `src/Farwake.Server/data` (change it with `--Farwake:DataDir=<folder>`): `farwake.db`, its `-wal` and `-shm` companions, and `keys` (signs sessions).
+
+| | |
+|---|---|
+| Restart | Stop with Ctrl+C and start again. A crash or power cut is safe: every change is one transaction |
+| Back up, even while running | `dotnet run --project src/Farwake.Server -c Release -- backup C:\backups\farwake-1.db` |
+| Recover | Stop the server. Move `farwake.db`, `farwake.db-wal` and `farwake.db-shm` aside. Copy the backup in as `farwake.db`. Start. Events since the backup's moment run in order |
+| Update | Back up, pull, start. Migrations apply on start |
+
+The backup holds the worlds but not `keys`. Without `keys` everyone simply signs in again.
+
+## Tests
+```bash
+dotnet restore
+./test.sh sim                      # the rules
+./test.sh server                   # the real server over real SQLite
+cd client && npm run check         # types
+cd e2e && npm ci && npx playwright install chromium && cd ..
+./start.sh   # once, to build the client; then stop it
+dotnet build src/Farwake.Server && ./stage.sh e2e && (cd e2e && npx playwright test)
+```
+The browser tests start and kill their own servers on ports 5391 to 5399 with throwaway data.
+
+## Where things are
+[Player guide](docs/player-guide.md) · [GAME.md](GAME.md) the design · [CONTRACTS.md](CONTRACTS.md) the exact rules · [How it is built](docs/engineering/world.md) ·
+[A worked battle and event order](docs/engineering/battle-and-order.md) · [Decisions](docs/engineering/decisions.md) · [Balance](docs/engineering/balance.md) ·
+[Reviews and what they changed](docs/engineering/reviews.md) · [PROGRESS.md](PROGRESS.md) state and evidence · [Credits](docs/credits.md)
