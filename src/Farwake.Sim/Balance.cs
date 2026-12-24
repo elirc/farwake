@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Farwake.Sim;
 
 public sealed record StructureSpec(int Alloy, int Propellant, int Minutes);
-public sealed record ShipSpec(int Alloy, int Propellant, int Minutes, int Strike, int Guard, int Hold, int FuelPerHop, int MinutesPerHop, int Shipyard);
+public sealed record ShipSpec(int Alloy, int Propellant, int Minutes, int Strike, int Guard, int Hold, int FuelPerHop, int MinutesPerHop, int Shipyard, int Moorings = 1);
 public sealed record StartSpec(int Alloy, int Propellant, SortedDictionary<string, int> Levels, SortedDictionary<string, int> Ships);
 public sealed record OccupationSpec(int Player, int Neutral, int Outpost);
 
@@ -31,6 +31,10 @@ public sealed record Balance
     public int SensorMissionLevel { get; init; }
     public int SpireGuardPercentPerLevel { get; init; }
     public int BaseCommandCapacity { get; init; }
+    /// <summary>Spire levels that earn one more colony. A spire below this adds nothing, so conquest alone never pays for itself.</summary>
+    public int SpireLevelsPerCommand { get; init; }
+    public int MooringsPerColony { get; init; }
+    public int MooringsPerShipyardLevel { get; init; }
     public int ReservePercent { get; init; }
     public required SortedDictionary<string, ShipSpec> Ships { get; init; }
     public required SortedDictionary<string, TraitSpec> Traits { get; init; }

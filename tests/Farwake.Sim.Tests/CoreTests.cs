@@ -109,4 +109,24 @@ public class CoreTests
         }
         Assert.Equal(Run(), Run());
     }
+
+    [Fact]
+    public void Moorings_limit_the_fleet_but_never_the_first_anchor()
+    {
+        var p = new Play(CinderCrossing());
+        var home = p.Sim.S.Sites["O06"].Colony!;
+        (home.AlloyFx, home.PropellantFx) = (Fx.Of(4000), Fx.Of(4000));
+        // One colony with a level-4 yard: 50 moorings. 14 raiders, 14 interceptors, 2 scouts, 2 haulers and an anchor use 37.
+        Assert.Equal((50, 37), (p.Sim.Moorings(SeatA), p.Sim.MooringsUsed(SeatA)));
+        Assert.Equal("moorings", p.Do(SeatA, "ship.enqueue", new { siteId = "O06", ship = "scout", count = 14 }).Code);
+        Assert.True(p.Do(SeatA, "ship.enqueue", new { siteId = "O06", ship = "scout", count = 13 }).Ok);
+        Assert.Equal((0, 0), (p.Sim.MooringRoom(SeatA, "scout"), p.Sim.MooringRoom(SeatA, "anchor")));
+        home.Garrison.Remove("anchor");
+        home.Garrison["raider"] = 900;
+        p.Sim.S.ShipsCreated["anchor"]--;
+        p.Sim.S.ShipsCreated["raider"] += 886;
+        Assert.Equal((0, 1), (p.Sim.MooringRoom(SeatA, "raider"), p.Sim.MooringRoom(SeatA, "anchor")));
+        Assert.True(p.Do(SeatA, "ship.enqueue", new { siteId = "O06", ship = "anchor", count = 1 }).Ok);
+        Assert.Equal(0, p.Sim.MooringRoom(SeatA, "anchor"));
+    }
 }

@@ -50,7 +50,7 @@ public class WorldTests
         using var host = new Host();
         var (ada, _) = await TwoInAWorld(host);
         var eve = await host.Register("eve");
-        foreach (var path in new[] { "snapshot", "rules", "reports", "notices", "history", "invites" })
+        foreach (var path in new[] { "snapshot", "rules", "reports", "notices", "history", "invites", "relief", $"forecast?from=O00&to=O01&perHop=5" })
             Assert.Equal(404, (await eve.Send(HttpMethod.Get, $"/api/worlds/{ada.World}/{path}")).Status);
         eve.World = ada.World;
         Assert.Equal(404, (await eve.Order("seen", new { throughMs = 1 })).Status);
@@ -87,6 +87,30 @@ public class WorldTests
         Assert.Single(replies.Select(r => r.Body.ToString()).Distinct());
         Assert.Equal(before - 80, Alloy(await ada.Site(home)), 3);
         Assert.Equal(409, (await ada.Order("ship.enqueue", new { siteId = home, ship = "scout", count = 3 }, id)).Status);
+    }
+
+    [Fact]
+    public async Task A_double_click_launches_once_and_a_route_from_before_the_turn_is_refused()
+    {
+        using var host = new Host();
+        var (ada, _) = await TwoInAWorld(host);
+        var home = await ada.Home();
+        var next = home[..1] + ((int.Parse(home[1..]) + 1) % 20).ToString("00");
+        var orbit = (await ada.View()).GetProperty("orbit");
+        var key = orbit.GetProperty("laneKey").GetString();
+        object Trip(string? lane) => new { originId = home, targetId = next, mission = "scout", ships = new { scout = 1 }, laneKey = lane };
+        var id = Guid.NewGuid().ToString();
+        var replies = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => ada.Order("fleet.launch", Trip(key), id)));
+        Assert.All(replies, r => Assert.Equal(200, r.Status));
+        Assert.Single(replies.Select(r => r.Body.GetProperty("data").GetProperty("fleetId").GetString()).Distinct());
+        Assert.Single((await ada.View()).GetProperty("fleets").EnumerateArray());
+
+        var wait = orbit.GetProperty("nextTurnMs").GetInt64() - (await ada.View()).GetProperty("nowMs").GetInt64();
+        host.Clock.Advance(TimeSpan.FromMilliseconds(wait + 1));
+        var (status, body) = await ada.Order("fleet.launch", Trip(key));
+        Assert.Equal((422, "lanes_changed"), (status, body.GetProperty("code").GetString()));
+        Assert.Empty((await ada.View()).GetProperty("fleets").EnumerateArray());
+        Assert.Equal(200, (await ada.Order("fleet.launch", Trip((await ada.View()).GetProperty("orbit").GetProperty("laneKey").GetString()))).Status);
     }
 
     [Fact]

@@ -75,6 +75,8 @@ public sealed partial class Simulation
         private readonly HashSet<string> aimed;
         /// <summary>Relays held or being taken.</summary>
         private readonly int relays;
+        /// <summary>Moorings still free across the realm.</summary>
+        private int berths;
         private readonly Dictionary<string, bool> crowded = new(StringComparer.Ordinal);
 
         public RivalMind(Simulation sim, Player me)
@@ -90,6 +92,7 @@ public sealed partial class Simulation
             foreach (var s in sim.S.Sites.Values) if (s.OwnerId is { } o) realm[o] = realm.GetValueOrDefault(o) + 1;
             arsenal = open.OrderByDescending(s => s.Colony!.Level(Structure.Shipyard) * 3 + s.Colony.Level(Structure.Mine) + (s.Id == me.HomeId ? 2 : 0)).ThenBy(s => s.Id, StringComparer.Ordinal).FirstOrDefault();
             spireSite = CheapestSpire();
+            berths = sim.Moorings(me.Id) - sim.MooringsUsed(me.Id);
         }
 
         /// <summary>Where the next step of command capacity is cheapest.</summary>
@@ -281,12 +284,14 @@ public sealed partial class Simulation
                     Structure.Mine => 10,
                     Structure.Refinery => 11,
                     Structure.Depot => habit.War < 40 ? 11 : 13,
-                    Structure.Shipyard => home ? 11 : 16,
+                    Structure.Shipyard => berths < 15 ? 6 : home ? 11 : 16,
                     Structure.Spire => 5,
                     _ => 20,
                 };
                 if (level * weight < best.Score) best = (k, level * weight);
             }
+            // With all else finished a spire is still worth its stronger guard.
+            if (best.Key is null && Planned(site, Structure.Spire) < b.MaxLevel) best.Key = Structure.Spire;
             if (best.Key is not { } key) return null;
             var (a, p) = Stock(site);
             var cap = sim.Cap(site);
@@ -335,8 +340,9 @@ public sealed partial class Simulation
         private bool Yard(Site site, string ship, int most, ref int alloy, ref int propellant)
         {
             var spec = b.Ships[ship];
-            var n = Math.Min(most, Math.Min(alloy / spec.Alloy, propellant / spec.Propellant));
+            var n = Math.Min(most, Math.Min(Math.Max(berths / spec.Moorings, Everywhere(ship) == 0 ? 1 : 0), Math.Min(alloy / spec.Alloy, propellant / spec.Propellant)));
             if (n < 1 || !Order("ship.enqueue", new { siteId = site.Id, ship, count = n })) return false;
+            berths -= n * spec.Moorings;
             (alloy, propellant) = (alloy - n * spec.Alloy, propellant - n * spec.Propellant);
             return true;
         }

@@ -118,7 +118,9 @@ from the lost port at no fuel cost. If every colony is occupied it waits in deep
   occupied ally, or launching a conquest at a relay. Protected colonies cannot be raided or conquered. Scouting them is allowed.
 - A player's last **non-relay** colony cannot be conquered. It can lose battles and loot. Relays are never protected this way, so nobody can make a
   relay unbreakable by losing everything else, and everybody always has a home.
-- Command capacity = 3 + sum over colonies of (spire level - 1). Owned + occupations held + conquests in flight must stay within it.
+- Moorings = sum over colonies of (10 + 10 x shipyard level). Every ship owned or on order takes one, an anchor five. At the limit no more can be ordered, except the first of each kind; losing colonies
+  never destroys ships.
+- Command capacity = 3 + sum over colonies of floor(spire level / 3). Owned + occupations held + conquests in flight must stay within it.
 - Fuel multiplier 1 + 8% per colony beyond three. At most 40 fleets per player, 5 queued items per queue.
 - Reserve raiders cannot touch: a tenth of the depot cap, of each resource.
 

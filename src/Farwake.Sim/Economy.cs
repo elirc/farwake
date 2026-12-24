@@ -24,7 +24,27 @@ public sealed partial class Simulation
         B.ShipMs(ship, level ?? site.Colony!.Level(Structure.Shipyard)) * 100 / (100 + TraitOf(site).YardPercent);
 
     public int CommandCapacity(string playerId) =>
-        B.BaseCommandCapacity + ColoniesOf(playerId).Sum(s => Math.Max(0, s.Colony!.Level(Structure.Spire) - 1));
+        B.BaseCommandCapacity + ColoniesOf(playerId).Sum(s => s.Colony!.Level(Structure.Spire) / B.SpireLevelsPerCommand);
+
+    public int MooringsAt(int shipyardLevel) => B.MooringsPerColony + B.MooringsPerShipyardLevel * shipyardLevel;
+    public int Moorings(string playerId) => ColoniesOf(playerId).Sum(s => MooringsAt(s.Colony!.Level(Structure.Shipyard)));
+
+    /// <summary>Every ship a player owns or has on order, wherever it is. Losing colonies never destroys ships; it only stops new ones.</summary>
+    public int MooringsUsed(string playerId) =>
+        ColoniesOf(playerId).Sum(s => s.Colony!.Garrison.Sum(x => B.Ships[x.Key].Moorings * x.Value) + s.Colony.Yard.Sum(y => B.Ships[y.Ship].Moorings * y.Count))
+        + S.Fleets.Values.Where(f => f.OwnerId == playerId).Sum(f => f.Ships.Sum(x => B.Ships[x.Key].Moorings * x.Value));
+
+    /// <summary>How many more of a ship may be ordered. The first of each kind always finds a mooring, so a captain who has lost colonies but kept a great fleet can still build
+    /// the anchor that wins one back.</summary>
+    public int MooringRoom(string playerId, string ship)
+    {
+        var room = Math.Max(0, Moorings(playerId) - MooringsUsed(playerId)) / B.Ships[ship].Moorings;
+        return room > 0 ? room : ShipsOwned(playerId, ship) == 0 ? 1 : 0;
+    }
+
+    private int ShipsOwned(string playerId, string ship) =>
+        ColoniesOf(playerId).Sum(s => s.Colony!.Garrison.GetValueOrDefault(ship) + s.Colony.Yard.Where(y => y.Ship == ship).Sum(y => y.Count))
+        + S.Fleets.Values.Where(f => f.OwnerId == playerId).Sum(f => f.Ships.GetValueOrDefault(ship));
 
     /// <summary>Colonies held, occupations under way and conquest fleets still outbound.</summary>
     public int CommandUsed(string playerId) =>
@@ -116,6 +136,8 @@ public sealed partial class Simulation
         var c = site.Colony!;
         if (c.Level(Structure.Shipyard) < spec.Shipyard) throw new RuleException("shipyard_level", $"{Label(p.Ship)}s need shipyard level {spec.Shipyard}.");
         if (c.Yard.Count >= B.MaxQueue) throw new RuleException("queue_full", $"The shipyard queue at {site.Name} is full.");
+        var room = MooringRoom(me.Id, p.Ship);
+        if (p.Count > room) throw new RuleException("moorings", $"Your colonies have moorings for {room} more {p.Ship}{(room == 1 ? "" : "s")}. Raise a shipyard, or take another colony.");
         var cost = new Cost(spec.Alloy, spec.Propellant) * p.Count;
         RequireStock(site, cost);
 

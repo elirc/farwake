@@ -28,13 +28,16 @@
   "sensorMissionLevel": 5,
   "spireGuardPercentPerLevel": 5,
   "baseCommandCapacity": 3,
+  "spireLevelsPerCommand": 3,
+  "mooringsPerColony": 10,
+  "mooringsPerShipyardLevel": 10,
   "reservePercent": 10,
   "ships": {
     "scout":       { "alloy": 40,  "propellant": 30,  "minutes": 4,  "strike": 0,  "guard": 0,  "hold": 0,   "fuelPerHop": 1, "minutesPerHop": 5,  "shipyard": 1 },
     "interceptor": { "alloy": 90,  "propellant": 30,  "minutes": 8,  "strike": 6,  "guard": 12, "hold": 0,   "fuelPerHop": 2, "minutesPerHop": 10, "shipyard": 1 },
     "raider":      { "alloy": 110, "propellant": 60,  "minutes": 10, "strike": 12, "guard": 5,  "hold": 80,  "fuelPerHop": 3, "minutesPerHop": 10, "shipyard": 1 },
     "hauler":      { "alloy": 80,  "propellant": 20,  "minutes": 6,  "strike": 0,  "guard": 1,  "hold": 400, "fuelPerHop": 2, "minutesPerHop": 10, "shipyard": 1 },
-    "anchor":      { "alloy": 600, "propellant": 400, "minutes": 60, "strike": 4,  "guard": 20, "hold": 0,   "fuelPerHop": 10, "minutesPerHop": 15, "shipyard": 2 }
+    "anchor":      { "alloy": 600, "propellant": 400, "minutes": 60, "strike": 4,  "guard": 20, "hold": 0,   "fuelPerHop": 10, "minutesPerHop": 15, "shipyard": 2, "moorings": 5 }
   },
   "traits": {
     "hearth":     { "label": "Hearth",      "blurb": "Balanced and familiar" },

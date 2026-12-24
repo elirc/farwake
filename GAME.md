@@ -31,7 +31,7 @@ read afterwards exactly how it changed the result. Then launch tomorrow's fleet 
 | Mine | alloy per hour |
 | Refinery | propellant per hour |
 | Depot | storage cap and the reserve raiders cannot touch |
-| Shipyard | build speed; anchors need level 2 |
+| Shipyard | build speed, and moorings: how many ships your empire can keep; anchors need level 2 |
 | Sensor array | how early incoming fleets are detected, and how much is known about them |
 | Command spire | command capacity (how many colonies) and garrison guard bonus |
 

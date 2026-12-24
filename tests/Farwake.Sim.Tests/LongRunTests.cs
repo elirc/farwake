@@ -48,6 +48,7 @@ public abstract class LongRun(ITestOutputHelper output)
         double topShareWeekOne = 0;
         var atCapSince = new Dictionary<string, long>();
         var longestIdle = 0L;
+        long looks = 0, finished = 0; // colonies with nothing left to build and no mooring free
         var watch = Stopwatch.StartNew();
 
         void Read(IEnumerable<LedgerEntry> ledger)
@@ -89,6 +90,8 @@ public abstract class LongRun(ITestOutputHelper output)
                 {
                     var (a, _) = p.Sim.StockAt(site, s.NowMs);
                     var idle = a >= Fx.Of(p.Sim.Cap(site)) && site.Colony!.Builds.Count == 0 && site.Colony.Yard.Count == 0;
+                    looks++;
+                    if (idle && Structure.All.All(k => site.Colony!.Level(k) >= s.Balance.MaxLevel) && p.Sim.MooringRoom(site.OwnerId!, Ship.Raider) == 0) { finished++; idle = false; }
                     if (!idle) atCapSince.Remove(site.Id);
                     else longestIdle = Math.Max(longestIdle, s.NowMs - (atCapSince.TryGetValue(site.Id, out var at) ? at : atCapSince[site.Id] = s.NowMs));
                 }
@@ -109,7 +112,7 @@ public abstract class LongRun(ITestOutputHelper output)
         table.AppendLine($"     {"captain",-18} orders last3d taken battles raids scouts moves   fuel");
         foreach (var (id, t) in tally) table.AppendLine($"     {s.Players[id].Name,-18} {t.Orders,6} {t.Late,6} {t.Taken,5} {t.Battles,7} {t.Raids,5} {t.Scouts,6} {t.Reliefs,5} {t.Fuel,6}");
         table.AppendLine($"     {transfers} sites changed hands, {betweenPlayers} between captains; largest holding on day 7 {topShareWeekOne:P0}; command full at {100.0 * full / thinks:0}% of thinks");
-        table.AppendLine($"     longest any colony sat full with empty queues {longestIdle / Hour} h; state {size / 1024} KB; at most {maxEvents} scheduled events; victory: {s.Victory.WinnerName ?? "none"} {s.Victory.WonMs / DayMs}");
+        table.AppendLine($"     longest any colony sat full and idle with something left to order {longestIdle / Hour} h; {100 * finished / Math.Max(1, looks)}% of looks found one with nothing left to order; state {size / 1024} KB; at most {maxEvents} scheduled events; victory: {s.Victory.WinnerName ?? "none"} {s.Victory.WonMs / DayMs}");
         table.AppendLine($"     {events} steps, {thinks} thinks averaging {think:0.00} ms of processor time; whole run {(CpuMs() - cpu0) / 1000:0.0} s of processor, {watch.Elapsed.TotalSeconds:0.0} s of clock");
         output.WriteLine(table.ToString());
         File.WriteAllText(Path.Combine(AppContext.BaseDirectory, $"long-run-{seed}.txt"), table.ToString());
@@ -162,7 +165,7 @@ public abstract class LongRun(ITestOutputHelper output)
             if (home && Have("scout") < 2) Do("ship.enqueue", new { siteId = x.Id, ship = "scout", count = 1 });
             if (home && Have("anchor") == 0 && v.Me.CommandUsed < v.Me.CommandCapacity) Do("ship.enqueue", new { siteId = x.Id, ship = "anchor", count = 1 });
             var goal = 80 + (int)(v.NowMs / DayMs) * 40;
-            foreach (var n in new[] { 20, 8, 3 }) if (Do("ship.enqueue", new { siteId = x.Id, ship = x.Colony!.Guard < goal || Have("raider") > Have("interceptor") ? "interceptor" : "raider", count = n })) break;
+            foreach (var n in new[] { 20, 8, 3, 1 }) if (Do("ship.enqueue", new { siteId = x.Id, ship = x.Colony!.Guard < goal || Have("raider") > Have("interceptor") ? "interceptor" : "raider", count = n })) break;
         }
 
         private void Sally(WorldView v, SiteView from)
