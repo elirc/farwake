@@ -1,4 +1,4 @@
-import { players, sites, wallOf } from './store';
+import { now, players, sites, view, wallOf } from './store';
 import type { Counts } from './types';
 
 export const shipNames: Record<string, [string, string]> = {
@@ -20,9 +20,16 @@ export function span(ms: number): string {
   return h ? `${h} h ${p(m)} m` : m ? `${m} m ${p(s % 60)} s` : `${s} s`;
 }
 const hm = (d: Date, utc: boolean) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: utc ? 'UTC' : undefined });
+const DAY = 86_400_000, two = (n: number) => String(n).padStart(2, '0');
+/** A moment by the world's own clock. An ordinary world runs on real time, so that is the player's local time. A sandbox runs on the clock in the top bar, and real time would only mislead. */
 export const localTime = (worldMs: number) => {
+  if (view.value?.sandbox) {
+    const m = Math.floor(worldMs / 60_000), day = Math.floor(worldMs / DAY), today = Math.floor((now.value || view.value.nowMs) / DAY);
+    return `${day === today ? '' : `Day ${day + 1}, `}${two(Math.floor(m / 60) % 24)}:${two(m % 60)}`;
+  }
   const d = wallOf(worldMs), today = new Date().toDateString() === d.toDateString();
   return (today ? '' : d.toLocaleDateString('en-GB', { weekday: 'short' }) + ' ') + hm(d, false);
 };
-export const utcTime = (worldMs: number) => hm(wallOf(worldMs), true) + ' UTC';
+/** The same moment in UTC, for two people to agree on. Empty in a sandbox, where everybody shares one clock already. */
+export const utcTime = (worldMs: number) => (view.value?.sandbox ? '' : hm(wallOf(worldMs), true) + ' UTC');
 export const ago = (ms: number) => (ms < 60_000 ? 'just now' : `${span(ms).replace(/ \d+ s$/, '')} ago`);

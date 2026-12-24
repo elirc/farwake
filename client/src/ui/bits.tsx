@@ -22,9 +22,9 @@ export function Pane({ title, side, onClose, children, footer, tall, label }: { 
 
 /** Counts down to a world instant. */
 export const Countdown = ({ to, done = 'now' }: { to: number; done?: string }) => <time>{to > now.value ? span(to - now.value) : done}</time>;
-export const When = ({ at }: { at: number }) => <time title={utcTime(at)}>{localTime(at)}</time>;
+export const When = ({ at }: { at: number }) => <time title={utcTime(at) || undefined}>{localTime(at)}</time>;
 /** Local and UTC together, for anything two people must agree on. */
-export const Both = ({ at }: { at: number }) => <time>{localTime(at)} <span class="dim">/ {utcTime(at)}</span></time>;
+export const Both = ({ at }: { at: number }) => <time>{localTime(at)}{utcTime(at) && <span class="dim"> / {utcTime(at)}</span>}</time>;
 export const SiteLink = ({ id }: { id: string }) => <button class="link" onClick={() => select(id)}>{siteName(id)}</button>;
 
 const paths: Record<string, string> = {

@@ -51,7 +51,7 @@ hr { border: 0; border-top: 1px solid var(--etch-dim); margin: 14px 0; }
 .topbar { position: absolute; inset: 0 0 auto 0; min-height: 52px; display: flex; align-items: center; gap: 18px; padding: 6px 14px; background: linear-gradient(var(--ink-0) 55%, transparent); z-index: 5; pointer-events: none; }
 .topbar > * { pointer-events: auto; }
 .rail { position: absolute; left: 12px; top: 64px; z-index: 6; display: grid; gap: 6px; }
-.rail button { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; position: relative; background: rgb(10 17 40 / .86); }
+.rail button { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; position: relative; background: #0a1128; }
 .rail button[aria-pressed='true'] { background: var(--ink-4); border-color: var(--threat); }
 .badge { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; border-radius: 10px; background: var(--threat); color: #1b1204; font: 600 11px/19px var(--mono); text-align: center; padding: 0 5px; }
 .pane { position: absolute; top: 60px; bottom: 74px; z-index: 6; width: 372px; background: #0c142e; border: 1px solid var(--etch-dim); border-radius: 10px; display: flex; flex-direction: column; box-shadow: 0 16px 50px rgb(0 0 0 / .45); }

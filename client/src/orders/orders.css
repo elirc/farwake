@@ -27,7 +27,7 @@
 .arr-end { display: grid; justify-items: end; align-content: start; gap: 6px; } .arr-end strong time { font-size: .95rem; } .recall { padding: 6px 12px; }
 
 /* Timeline */
-.tl { height: 58px; padding: 0 16px 0 14px; background: rgb(8 14 34 / .88); border: 1px solid var(--etch-dim); border-radius: 8px; } .tl-next { display: none; }
+.tl { height: 58px; padding: 0 16px 0 14px; background: #080e22; border: 1px solid var(--etch-dim); border-radius: 8px; } .tl-next { display: none; }
 .tl-axis { position: relative; height: 100%; } .tl-axis::before { content: ''; position: absolute; left: 0; right: 0; top: 39px; border-top: 1.5px solid var(--etch); }
 .tl-mark, .tl-now { position: absolute; top: 41px; font: 400 11px/14px var(--mono); color: var(--paper-3); transform: translateX(-50%); white-space: nowrap; } .tl-mark::before { content: ''; position: absolute; left: 50%; top: -5px; height: 5px; border-left: 1px solid var(--etch); } .tl-now { left: 0; transform: none; color: var(--paper); } .tl-mark:nth-last-child(1 of .tl-mark) { transform: translateX(-100%); }
 .tl-item { position: absolute; top: 0; height: 40px; min-width: 40px; padding: 0 5px; transform: translateX(-20px); display: flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--paper); text-align: left; z-index: 1; } .tl-item:active:not(:disabled) { transform: translateX(-20px) translateY(1px); }

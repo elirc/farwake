@@ -70,12 +70,12 @@
 .fw-tools { position: absolute; top: 60px; left: 72px; display: flex; gap: 6px; z-index: 3; }
 .fw-tools button, .fw-zoom button, .fw-dock button { transition: none; }
 .starchart.forecast .fw-dock .primary { color: #fff3da; } .fw-dock .dock-head button { white-space: nowrap; }
-.fw-tools button { display: flex; align-items: center; gap: 7px; padding: 0 12px; background: rgb(10 17 40 / .86); } .fw-tools button[aria-pressed='true'] { border-color: var(--threat); background: var(--ink-4); }
+.fw-tools button { display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #0a1128; } .fw-tools button[aria-pressed='true'] { border-color: var(--threat); background: var(--ink-4); }
 .fw-zoom { position: absolute; right: 12px; bottom: 84px; display: grid; gap: 6px; z-index: 3; } .fw-zoom button { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; background: rgb(10 17 40 / .86); }
 .starchart.forecast .fw-tools button, .starchart.forecast .fw-zoom button { background: var(--ink-1); }
 .game:has(> .pane.left) .fw-tools { left: 456px; } .game:has(> .pane.right) .fw-zoom { right: 396px; }
 
-.fw-dock { position: absolute; z-index: 4; left: 72px; right: 66px; bottom: 84px; max-width: 900px; margin: 0 auto; padding: 8px 10px 8px 14px; background: rgb(12 20 46 / .95); border: 1px solid var(--etch); border-radius: 8px; }
+.fw-dock { position: absolute; z-index: 4; left: 72px; right: 66px; bottom: 84px; max-width: 900px; margin: 0 auto; padding: 8px 10px 8px 14px; background: #0c142e; border: 1px solid var(--etch); border-radius: 8px; }
 .starchart.forecast .fw-dock { background: #e6dcc0; border: 2px solid #4d4329; color: #1b2340; }
 .game:has(> .pane.left) .fw-dock { left: 456px; } .game:has(> .pane.right) .fw-dock { right: 450px; }
 .dock-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .dock-head strong { font: 700 1.12rem var(--display); }

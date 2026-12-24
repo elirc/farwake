@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { del, get, post } from '../core/api';
 import { localTime, playerName, span } from '../core/format';
+import { soundOn, toggleSound } from '../core/sound';
 import { drawer, now, order, refresh, rules, select, snapshot, toast, view, worldPath } from '../core/store';
 import { Pane, SiteLink } from '../ui/bits';
 import { go } from './App';
@@ -22,6 +23,10 @@ export function WorldPane() {
         <section class="stack">
           <h3>Captains</h3>
           {v.players.map((p) => <div class="spread" key={p.id}><button class="link" onClick={() => select(v.sites.find((x) => x.ownerId === p.id)?.id ?? null)}>{p.name}{p.allianceTag ? ` [${p.allianceTag}]` : ''}</button><span class="dim">{p.id === v.me.id ? 'you · ' : p.rival ? 'server-run · ' : p.vacant ? 'empty seat · ' : ''}{p.protected ? 'protected · ' : ''}{p.colonies} {p.colonies === 1 ? 'colony' : 'colonies'}</span></div>)}
+        </section>
+        <section class="stack">
+          <h3>Sound</h3>
+          <label class="row"><input type="checkbox" checked={soundOn.value} onChange={toggleSound} /> <span>Soft tones for orders, threats and new colonies</span></label>
         </section>
         <section class="stack">
           <h3>History</h3>
