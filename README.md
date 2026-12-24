@@ -32,7 +32,7 @@ HTTPS through a reverse proxy, with forwarded headers configured and `AllowedHos
 reporting and moderation for the alliance channel; per-address limits at the proxy; monitoring. It is built for one host and a group who know each other.
 
 ## Look after it
-Everything is in `src/Farwake.Server/data` (change it with `--Farwake:DataDir=<folder>`): `farwake.db`, its `-wal` and `-shm` companions, and `keys` (signs sessions).
+Everything is in `src/Farwake.Server/saves` (change it with `--Farwake:DataDir=<folder>`): `farwake.db`, its `-wal` and `-shm` companions, and `keys` (signs sessions).
 
 | | |
 |---|---|

@@ -11,7 +11,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-var dataDir = Path.GetFullPath(builder.Configuration["Farwake:DataDir"] ?? Path.Combine(builder.Environment.ContentRootPath, "data"));
+var dataDir = Path.GetFullPath(builder.Configuration["Farwake:DataDir"] ?? Path.Combine(builder.Environment.ContentRootPath, "saves"));
 Directory.CreateDirectory(dataDir);
 var dbPath = Path.Combine(dataDir, "farwake.db");
 var connection = new SqliteConnectionStringBuilder { DataSource = dbPath, ForeignKeys = true, DefaultTimeout = 15 }.ToString();
