@@ -13,7 +13,8 @@ You need the .NET 10 SDK and Node 22.12 or later.
 Open **http://localhost:5280**, create an account (any name, any password of 10 or more characters; it stays on this machine) and choose
 **Start the guided sandbox**. It is private to you and runs 60 times faster than real time.
 
-An **ordinary world** runs in real time, day and night, also while every browser is closed. If the host computer is off, the world catches up in order when it returns.
+An **ordinary world** runs in real time, day and night, also while every browser is closed. If the host computer is off, the world catches up in order when it returns. Sieges and arrivals
+happen on time all the same, so choose rest hours that cover a nightly shutdown, or close the world for a longer break.
 Ordinary worlds have no time controls. Sandboxes do: World panel, *Sandbox time*. Every sandbox is separate, and starting one never touches another world.
 
 ## Play with friends
@@ -24,11 +25,16 @@ Ordinary worlds have no time controls. Sandboxes do: World panel, *Sandbox time*
 `http://192.168.1.20:5280`) so the links you make carry it, and send one. Your firewall may ask whether to allow it; that is your decision, nothing here changes it.
 Traffic on your network is then unencrypted, so use a password you use nowhere else.
 
+Others on your network could make accounts too. To admit only people you tell, add `--Farwake:RegistrationCode=<a word>`; the sign-up form then asks for it.
+
+**Somebody left?** World, *Captains*, **Remove** takes away their access and keeps their empire for whoever you invite into the seat. **Close this world** stops it for everyone without deleting
+anything; you can reopen it from your list. You can host up to 12 open worlds.
+
 **Friends elsewhere.** The simplest private route is a mesh VPN such as Tailscale or WireGuard between your machines, using the same steps. Do not forward a port on your router
 to this server as it stands.
 
 ### Before opening it to the public internet
-HTTPS through a reverse proxy, with forwarded headers configured and `AllowedHosts` set; account recovery (there is no email, so a lost password is lost); off-machine backups; abuse
+HTTPS through a reverse proxy, with forwarded headers configured and `AllowedHosts` set; account recovery (there is no email, so a lost password is lost); off-machine backups; a registration code; abuse
 reporting and moderation for the alliance channel; per-address limits at the proxy; monitoring. It is built for one host and a group who know each other.
 
 ## Look after it

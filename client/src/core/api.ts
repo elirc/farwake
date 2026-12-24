@@ -3,9 +3,12 @@ export class ApiError extends Error {
 }
 
 let csrf = '';
+/** True when this server asks newcomers for a registration code. */
+export let needsCode = false;
 export async function refreshSession(): Promise<string | null> {
-  const s = await get<{ name: string | null; csrf: string }>('/api/session');
+  const s = await get<{ name: string | null; csrf: string; needsCode: boolean }>('/api/session');
   csrf = s.csrf;
+  needsCode = s.needsCode;
   return s.name ?? null;
 }
 

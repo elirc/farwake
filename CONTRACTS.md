@@ -97,7 +97,9 @@ State: `occupierId, forces[], elapsedMs, runningSinceMs | null, contested | null
   Relief with no strike power joins an existing contest or turns home.
 - Owner's side wins: the occupation is over and progress is lost. Surviving relief from allies stays as support; the owner's joins the garrison.
 - **Only the occupier's own anchors hold the orbit** and are consumed. If none survives a battle, or the occupier withdraws them, the occupation ends
-  even if the occupiers won. Survivors go home.
+  even if the occupiers won. Survivors go home. After a **withdrawal** from a player's colony neither that occupier nor their allies may begin another
+  occupation there for 2 h, checked at launch and on arrival. Losing the orbit in battle carries no such wait.
+- A third party that destroys the occupiers and loses every ship doing it leaves the orbit to any relief already there.
 - **A rival claimant** who beats occupiers and contesting relief with an anchor left starts a fresh clock.
 - **Rest window** (ordinary worlds): the owner's eight daily hours do not count towards the clock. The window is public, and copied when the occupation
   starts, so changing it mid-siege does nothing. It is chosen on joining; changes need 24 h notice.

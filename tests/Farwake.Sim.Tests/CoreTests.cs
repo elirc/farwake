@@ -32,7 +32,9 @@ public class CoreTests
         for (long t = 0; t < 40 * 3_600_000L; t = Orbits.NextTurnMs(s, t))
         {
             foreach (var a in s.Sites.Keys) foreach (var n in Orbits.Neighbours(s, a, t)) Assert.Contains(a, Orbits.Neighbours(s, n, t));
-            Assert.Equal(60, Orbits.Distances(s, "M00", t).Count);
+            var far = Orbits.Distances(s, "M00", t);
+            Assert.Equal(60, far.Count);
+            Assert.All(far.Values, d => Assert.InRange(d, 0, 12)); // -1 would mean cut off
             Assert.Equal(Orbits.LaneKey(s, t), Orbits.LaneKey(s, Orbits.NextTurnMs(s, t) - 1));
         }
     }

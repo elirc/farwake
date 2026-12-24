@@ -33,6 +33,7 @@ public sealed partial class Simulation
                 throw new RuleException("not_enough_ships", $"{origin.Name} has only {origin.Colony.Garrison.GetValueOrDefault(ship)} {Label(ship).ToLowerInvariant()}s.");
         if (S.Fleets.Values.Count(f => f.OwnerId == me.Id) >= B.MaxFleets) throw new RuleException("too_many_fleets", $"You already have {B.MaxFleets} fleets out.");
 
+        if (!Enum.IsDefined(p.Mission) || !Enum.IsDefined(p.Side)) throw new RuleException("bad_mission", "There is no such mission.");
         var side = p.Mission == Mission.Reinforce ? p.Side : Side.Owner;
         CheckMission(me, target, p.Mission, side, ships);
 
@@ -95,6 +96,7 @@ public sealed partial class Simulation
                 CheckTarget(me, target);
                 if (IsLastColony(target)) throw new RuleException("last_colony", $"{target.Name} is {NameOf(target.OwnerId)}'s last colony. It can be raided but never taken.");
                 if (target.Colony?.GraceUntilMs > Now) throw new RuleException("grace", $"{target.Name} changed hands recently and cannot be claimed again yet.");
+                if (WithdrewUntil(target, me.Id) is { } until) throw new RuleException("withdrew", $"You or an ally gave up an occupation of {target.Name}. Neither of you can begin another for {Span(until - Now + 59_999)}.");
                 if (CommandUsed(me.Id) >= CommandCapacity(me.Id)) throw new RuleException("command_capacity", "Your command capacity is full. Raise a command spire to govern another colony.");
                 break;
             case Mission.Reinforce when side == Side.Owner:

@@ -328,6 +328,9 @@ namespace Farwake.Server.Data.Migrations
                     b.Property<long>("BaseWorldMs")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ClosedUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("TEXT");
 

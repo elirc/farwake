@@ -20,7 +20,7 @@ public sealed class WorldRegistry(IDbContextFactory<Db> dbs, IHubContext<WorldHu
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         await using (var db = await dbs.CreateDbContextAsync(stop))
-            foreach (var id in await db.Worlds.Select(w => w.Id).ToListAsync(stop)) await TryTick(Get(id), stop);
+            foreach (var id in await db.Worlds.Where(w => w.ClosedUtc == null).Select(w => w.Id).ToListAsync(stop)) await TryTick(Get(id), stop);
 
         while (!stop.IsCancellationRequested)
         {

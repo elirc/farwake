@@ -38,9 +38,9 @@ public static partial class WorldsApi
         api.MapGet("/worlds", async (HttpContext http, Db db) =>
         {
             var me = http.User.UserId();
-            return Json(await db.Members.Where(m => m.UserId == me).Join(db.Worlds, m => m.WorldId, w => w.Id, (m, w) => new
+            return Json(await db.Members.Where(m => m.UserId == me).Join(db.Worlds.Where(w => w.ClosedUtc == null || w.HostUserId == me), m => m.WorldId, w => w.Id, (m, w) => new
             {
-                w.Id, w.Name, w.Sandbox, w.Fixture, host = w.HostUserId == me, w.CreatedUtc, players = db.Members.Count(x => x.WorldId == w.Id),
+                w.Id, w.Name, w.Sandbox, w.Fixture, host = w.HostUserId == me, w.CreatedUtc, closed = w.ClosedUtc != null, players = db.Members.Count(x => x.WorldId == w.Id),
             }).OrderByDescending(w => w.CreatedUtc).ToListAsync());
         });
 
@@ -51,6 +51,7 @@ public static partial class WorldsApi
             if (c.Seats is < 3 or > 20) throw new RuleException("bad_seats", "A world seats 3 to 20 captains.");
             if (c.Rivals < 0 || c.Rivals > Math.Min(8, c.Seats - 1)) throw new RuleException("bad_rivals", "Leave room for yourself: rivals must be fewer than seats, and at most 8.");
             var now = clock.GetUtcNow();
+            await RoomForAnother(db, http);
             var state = Generation.Create(new WorldOptions(name, BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)), c.Seats, c.Rivals,
                 UtcMidnightOffsetMs: (long)now.UtcDateTime.TimeOfDay.TotalMilliseconds));
             var player = new Simulation(state).AddPlayer("p-" + NewId(5), callSign, restStartHour: Hour(c.RestStartHourUtc));
@@ -59,6 +60,7 @@ public static partial class WorldsApi
 
         api.MapPost("/sandboxes", async (CreateSandbox c, HttpContext http, Db db, TimeProvider clock) =>
         {
+            await RoomForAnother(db, http);
             var (state, seat) = Fixtures.Create(c.Fixture ?? "");
             var player = new Simulation(state).TakeSeat(seat, CleanCallSign(c.CallSign));
             return Json(await Save(db, http, state, player.Id, c.Fixture, 60, clock.GetUtcNow()));
@@ -94,12 +96,13 @@ public static partial class WorldsApi
 
         // ---- One world ----
 
-        var world = api.MapGroup("/worlds/{id}").AddEndpointFilter(async (ctx, next) =>
+        var world = api.MapGroup("/worlds/{id}").RequireRateLimiting("read").AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;
             var id = (string)http.Request.RouteValues["id"]!;
             var me = http.User.UserId();
-            var member = await http.RequestServices.GetRequiredService<Db>().Members.AsNoTracking().SingleOrDefaultAsync(m => m.WorldId == id && m.UserId == me);
+            var db = http.RequestServices.GetRequiredService<Db>();
+            var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(m => m.WorldId == id && m.UserId == me && db.Worlds.Any(w => w.Id == id && w.ClosedUtc == null));
             if (member is null) return Accounts.Fail(404, "no_such_world", "There is no such world, or you are not part of it.");
             http.Items["player"] = member.PlayerId;
             return await next(ctx);
@@ -199,11 +202,43 @@ public static partial class WorldsApi
             return Json(new { ok = true });
         });
 
+        // The captain's colonies stay. The seat can be given to somebody else with a new invitation.
+        world.MapDelete("/members/{playerId}", async (string id, string playerId, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireHost(db, id, http);
+            if (playerId == PlayerOf(http)) throw new RuleException("own_seat", "You host this world. Close it instead.");
+            await w.Get(id).Change(async (sim, _, tx) =>
+            {
+                sim.VacateSeat(playerId);
+                await tx.Members.Where(m => m.WorldId == id && m.PlayerId == playerId).ExecuteDeleteAsync(ct);
+                return true;
+            }, ct);
+            return Json(new { ok = true });
+        });
+
+        world.MapPost("/close", async (string id, HttpContext http, Db db, WorldRegistry w, TimeProvider clock, CancellationToken ct) =>
+        {
+            await RequireHost(db, id, http);
+            var host = w.Get(id);
+            await host.Change((_, row, _) => { host.SetClock(row, host.NowOf()); row.ClosedUtc = clock.GetUtcNow().UtcDateTime; return Task.FromResult(true); }, ct);
+            return Json(new { ok = true });
+        });
+
+        // Outside the members' group, because a closed world is hidden from it. Time that passed while it was closed never happened.
+        api.MapPost("/worlds/{id}/reopen", async (string id, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireHost(db, id, http);
+            await RoomForAnother(db, http);
+            var host = w.Get(id);
+            await host.Change((_, row, _) => { host.SetClock(row, host.NowOf()); row.ClosedUtc = null; return Task.FromResult(true); }, ct);
+            return Json(new { ok = true });
+        });
+
         world.MapPost("/clock", async (string id, ClockBody c, HttpContext http, Db db, WorldRegistry w, TimeProvider clock, CancellationToken ct) =>
         {
             await RequireHost(db, id, http);
             var host = w.Get(id);
-            return Json(await host.Change(async (sim, row, tx) =>
+            await host.Change(async (sim, row, tx) =>
             {
                 if (!row.Sandbox) throw new RuleException("not_a_sandbox", "Time cannot be changed in an ordinary world.");
                 var now = host.NowOf();
@@ -212,8 +247,9 @@ public static partial class WorldsApi
                     case "speed": host.SetClock(row, now); row.Speed = Math.Clamp(c.Speed ?? 60, 1, 3600); break;
                     case "pause": host.SetClock(row, now); row.Paused = true; break;
                     case "resume": host.SetClock(row, now); row.Paused = false; break;
-                    case "next": now = Math.Max(now, sim.NextDueMs ?? now); sim.AdvanceTo(now); host.SetClock(row, now); break;
-                    case "skip": now += Math.Clamp(c.Ms ?? 0, 0, 7 * 24 * 3_600_000L); sim.AdvanceTo(now); host.SetClock(row, now); break;
+                    // Only the clock is moved here. The world then catches up as it would after any absence.
+                    case "next": host.SetClock(row, Math.Max(now, sim.NextDueMs ?? now)); break;
+                    case "skip": host.SetClock(row, now + Math.Clamp(c.Ms ?? 0, 0, 7 * 24 * 3_600_000L)); break;
                     case "restore":
                         if (row.Fixture is null) throw new RuleException("no_fixture", "This sandbox has no opening position to return to.");
                         tx.Archives.Add(new ArchiveRow { WorldId = id, AtUtc = clock.GetUtcNow().UtcDateTime, StateJson = sim.S.Serialize() });
@@ -229,13 +265,22 @@ public static partial class WorldsApi
                         break;
                     default: throw new RuleException("bad_action", "Unknown clock control.");
                 }
-                return new { ok = true, nowMs = host.NowOf() };
-            }, ct));
+                return true;
+            }, ct);
+            return Json(await host.Read((s, _) => new { ok = true, nowMs = s.S.NowMs }, ct));
         });
     }
 
     private static string PlayerOf(HttpContext http) => (string)http.Items["player"]!;
     private static int? Hour(int? h) => h is null or (>= 0 and <= 23) ? h : throw new RuleException("bad_hour", "Choose an hour from 0 to 23.");
+
+    private const int MaxOpenWorlds = 12;
+    private static async Task RoomForAnother(Db db, HttpContext http)
+    {
+        var me = http.User.UserId();
+        if (await db.Worlds.CountAsync(w => w.HostUserId == me && w.ClosedUtc == null) >= MaxOpenWorlds)
+            throw new RuleException("too_many_worlds", $"You already host {MaxOpenWorlds} open worlds. Close one first; closing keeps it.");
+    }
 
     private static async Task RequireHost(Db db, string id, HttpContext http)
     {
@@ -250,7 +295,8 @@ public static partial class WorldsApi
         var invite = await db.Invites.AsNoTracking().SingleOrDefaultAsync(i => i.TokenHash == hash);
         if (invite is null || invite.RevokedUtc is not null || invite.ExpiresUtc <= now || invite.Uses >= invite.MaxUses)
             throw new RuleException("invite", "That invitation is not valid. It may have expired, been used up or been withdrawn.");
-        return (invite, await db.Worlds.AsNoTracking().Select(w => new WorldRow { Id = w.Id, Name = w.Name, HostUserId = w.HostUserId, Sandbox = w.Sandbox, StateJson = "" }).SingleAsync(w => w.Id == invite.WorldId));
+        return (invite, await db.Worlds.AsNoTracking().Where(w => w.Id == invite.WorldId && w.ClosedUtc == null).Select(w => new WorldRow { Id = w.Id, Name = w.Name, HostUserId = w.HostUserId, Sandbox = w.Sandbox, StateJson = "" }).SingleOrDefaultAsync()
+            ?? throw new RuleException("invite", "That world is closed."));
     }
 
     private static async Task<object> Save(Db db, HttpContext http, WorldState state, string playerId, string? fixture, int speed, DateTimeOffset now)

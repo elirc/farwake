@@ -75,6 +75,7 @@ builder.Services.AddRateLimiter(o =>
     Policy("invite", 30);
     Policy("create", 12);
     Policy("command", 120);
+    Policy("read", 600);
 });
 
 var app = builder.Build();

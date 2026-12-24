@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Farwake.Server.Data;
 using Farwake.Sim;
 using Microsoft.AspNetCore.Http.Connections;
@@ -114,6 +115,105 @@ public class WorldTests
     }
 
     [Fact]
+    public async Task One_broken_event_is_set_aside_and_the_world_goes_on()
+    {
+        using var host = new Host();
+        var ada = await host.Register("ada");
+        ada.World = (await ada.Post("/api/worlds", new { name = "Test", seats = 4, rivals = 0, callSign = "Ada" })).GetProperty("worldId").GetString()!;
+        // Plant two faults before anybody has opened the world: an occupation nowhere, and a fleet bound for nowhere.
+        var home = "";
+        await host.Db(async db =>
+        {
+            var row = await db.Worlds.SingleAsync(w => w.Id == ada.World);
+            var s = JsonNode.Parse(row.StateJson)!;
+            var me = s["players"]!.AsObject().Single();
+            home = me.Value!["homeId"]!.GetValue<string>();
+            s["fleets"]!["F900"] = JsonNode.Parse($$"""{"id":"F900","ownerId":"{{me.Key}}","originId":"{{home}}","targetId":"nowhere","mission":"raid","side":"owner","state":"outbound","ships":{"raider":3},"path":["{{home}}","{{home}}"],"departMs":0,"arriveMs":2000,"wakeMs":60000}""");
+            s["events"]!.AsArray().Add(JsonNode.Parse("""{"kind":"occupationDone","dueMs":1000,"priority":60,"seq":90001,"ref":"nowhere","token":"O1"}"""));
+            s["events"]!.AsArray().Add(JsonNode.Parse("""{"kind":"arrival","dueMs":2000,"priority":40,"seq":90002,"ref":"F900","token":"Outbound"}"""));
+            row.StateJson = s.ToJsonString();
+            return await db.SaveChangesAsync();
+        });
+        host.Clock.Advance(TimeSpan.FromMinutes(5));
+        var c = (await ada.Site(home)).GetProperty("colony");
+        Assert.Equal(3, c.GetProperty("garrison").GetProperty("raider").GetInt32());
+        Assert.Equal(2, await host.Db(db => db.Ledger.CountAsync(l => l.Kind == "event-failed")));
+        Assert.Equal(200, (await ada.Order("build.enqueue", new { siteId = home, structure = "mine" })).Status);
+        host.Clock.Advance(TimeSpan.FromHours(2));
+        Assert.Equal(4, (await ada.Site(home)).GetProperty("colony").GetProperty("levels").GetProperty("mine").GetInt32());
+        Assert.Equal(2, await host.Db(db => db.Ledger.CountAsync(l => l.Kind == "event-failed")));
+    }
+
+    [Fact]
+    public async Task The_host_can_empty_a_seat_and_close_and_reopen_a_world_and_nothing_is_lost()
+    {
+        using var host = new Host();
+        var (ada, ben) = await TwoInAWorld(host);
+        var benHome = await ben.Home();
+        var benId = (await ben.View()).GetProperty("me").GetProperty("id").GetString()!;
+        var adaId = (await ada.View()).GetProperty("me").GetProperty("id").GetString()!;
+        await ben.Order("build.enqueue", new { siteId = benHome, structure = "mine" });
+        Assert.Equal(400, (await ben.Send(HttpMethod.Delete, $"/api/worlds/{ada.World}/members/{adaId}")).Status);
+        Assert.Equal(400, (await ben.Send(HttpMethod.Post, $"/api/worlds/{ada.World}/close", new { })).Status);
+        Assert.Equal(400, (await ada.Send(HttpMethod.Delete, $"/api/worlds/{ada.World}/members/{adaId}")).Status);
+
+        Assert.Equal(200, (await ada.Send(HttpMethod.Delete, $"/api/worlds/{ada.World}/members/{benId}")).Status);
+        Assert.Equal(404, (await ben.Send(HttpMethod.Get, $"/api/worlds/{ada.World}/snapshot")).Status);
+        Assert.Equal(404, (await ben.Order("build.enqueue", new { siteId = benHome, structure = "depot" })).Status);
+        var token = (await ada.Post($"/api/worlds/{ada.World}/invites", new { seatId = benId, maxUses = 1, hours = 1 })).GetProperty("token").GetString();
+        var cy = await host.Register("cy");
+        cy.World = (await cy.Post($"/api/invites/{token}/accept", new { callSign = "Cy" })).GetProperty("worldId").GetString()!;
+        Assert.Equal(benHome, await cy.Home());
+        Assert.Single((await cy.Site(benHome)).GetProperty("colony").GetProperty("builds").EnumerateArray());
+
+        await ada.Post($"/api/worlds/{ada.World}/close");
+        var stopped = await host.Db(db => db.Worlds.Where(w => w.Id == ada.World).Select(w => w.BaseWorldMs).SingleAsync());
+        Assert.Equal(404, (await ada.Send(HttpMethod.Get, $"/api/worlds/{ada.World}/snapshot")).Status);
+        Assert.Equal(404, (await cy.Order("build.enqueue", new { siteId = benHome, structure = "depot" })).Status);
+        host.Clock.Advance(TimeSpan.FromDays(3));
+        Assert.Equal(400, (await cy.Send(HttpMethod.Post, $"/api/worlds/{ada.World}/reopen", new { })).Status);
+        await ada.Post($"/api/worlds/{ada.World}/reopen");
+        Assert.Equal(stopped, (await cy.View()).GetProperty("nowMs").GetInt64());
+        Assert.Single((await cy.Site(benHome)).GetProperty("colony").GetProperty("builds").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Only_those_who_were_there_can_open_a_report()
+    {
+        using var host = new Host();
+        var (ada, ben) = await TwoInAWorld(host);
+        var home = await ada.Home();
+        var next = home[..1] + ((int.Parse(home[1..]) + 1) % 20).ToString("00");
+        Assert.Equal(200, (await ada.Order("fleet.launch", new { originId = home, targetId = next, mission = "scout", ships = new { scout = 1 }, laneKey = (await ada.View()).GetProperty("orbit").GetProperty("laneKey").GetString() })).Status);
+        host.Clock.Advance(TimeSpan.FromMinutes(6));
+        await ada.View();
+        var report = (await ada.Get($"/api/worlds/{ada.World}/reports")).EnumerateArray().Single().GetProperty("id").GetString();
+        Assert.Equal(200, (await ada.Send(HttpMethod.Get, $"/api/worlds/{ada.World}/reports/{report}")).Status);
+        Assert.NotEqual(200, (await ben.Send(HttpMethod.Get, $"/api/worlds/{ada.World}/reports/{report}")).Status);
+        Assert.Empty((await ben.Get($"/api/worlds/{ada.World}/reports")).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Limits_really_bite_and_a_registration_code_keeps_strangers_out()
+    {
+        using var host = new Host(settings: new() { ["Farwake:RateLimitFactor"] = "1", ["Farwake:RegistrationCode"] = "lantern" });
+        var eve = new Person(host.CreateClient());
+        await eve.Session();
+        var (status, body) = await eve.Send(HttpMethod.Post, "/api/register", new { name = "eve", password = "a long test phrase" });
+        Assert.Equal((403, "code"), (status, body.GetProperty("code").GetString()));
+        Assert.Equal(200, (await eve.Send(HttpMethod.Post, "/api/register", new { name = "eve", password = "a long test phrase", code = "lantern" })).Status);
+        await eve.Session();
+        eve.World = (await eve.Post("/api/worlds", new { name = "Test", seats = 4, rivals = 0, callSign = "Eve" })).GetProperty("worldId").GetString()!;
+        var codes = new List<int>();
+        for (var i = 0; i < 125; i++) codes.Add((await eve.Order("seen", new { throughMs = 0 })).Status);
+        Assert.Equal((120, 5), (codes.Count(c => c == 200), codes.Count(c => c == 429)));
+        for (var i = 0; i < 11; i++) Assert.Equal(200, (await eve.Send(HttpMethod.Post, "/api/sandboxes", new { fixture = "cinder-crossing", callSign = "Eve" })).Status);
+        host.Clock.Advance(TimeSpan.FromMinutes(2));
+        var again = await eve.Send(HttpMethod.Post, "/api/sandboxes", new { fixture = "cinder-crossing", callSign = "Eve" });
+        Assert.True(again.Status == 429 || again.Body.GetProperty("code").GetString() == "too_many_worlds");
+    }
+
+    [Fact]
     public async Task Racing_orders_cannot_overspend()
     {
         using var host = new Host();
@@ -128,7 +228,7 @@ public class WorldTests
     public async Task A_restart_recovers_overdue_work_in_order_and_exactly_once()
     {
         var clock = new ManualClock();
-        string dir, world, home, token;
+        string dir, world, home;
         using (var first = new Host(clock: clock, keep: true))
         {
             var (ada, _) = await TwoInAWorld(first);
@@ -136,7 +236,6 @@ public class WorldTests
             await ada.Order("build.enqueue", new { siteId = home, structure = "mine" });
             await ada.Order("build.enqueue", new { siteId = home, structure = "depot" });
             await ada.Order("ship.enqueue", new { siteId = home, ship = "scout", count = 3 });
-            token = "";
         }
         clock.Advance(TimeSpan.FromHours(30));
         for (var i = 0; i < 2; i++)
@@ -153,7 +252,6 @@ public class WorldTests
             Assert.Equal(4, c.GetProperty("garrison").GetProperty("scout").GetInt32());
             Assert.Equal(1, await again.Db(db => db.Notices.CountAsync(n => n.WorldId == world && n.Kind == "ships")));
         }
-        Assert.Equal("", token);
     }
 
     [Fact]

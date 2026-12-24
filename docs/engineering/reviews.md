@@ -19,3 +19,22 @@
 | Problem | Change |
 |---|---|
 | Turning a ring one slot can shorten a route by at most one hop, so the brief's own example (six hops becoming two) could never occur and waiting almost never paid | A turn is four slots. Every moon still reaches a bridge exactly once in five turns, and six-to-two happens on real seeds (tested) |
+
+## Review of the whole, rules and server (Claude Fable 5.2, fresh, told only to break it)
+| Objection | Decision |
+|---|---|
+| **Proven.** A stranger who destroys the occupiers of a contested orbit and loses every ship doing it crashed the event loop. The occupation vanished, the relief was stuck in orbit, and the half-finished state could be saved | Fixed. The relief keeps the orbit. The reviewer's exact case is a test, for raid and for conquest |
+| **By trace.** Any exception inside an event left half a change in memory for the next commit | Fixed. Memory is discarded, the world reloads its last commit and passes over the failed event, which is recorded; a fleet it concerned goes home. One fault can no longer stop a world. Tested with two planted faults |
+| **Proven.** A siege given up a minute before its end and begun again freezes a colony for ever | Fixed. After a withdrawal neither that occupier nor their allies may begin another occupation there for two hours. Losing the orbit in battle carries no wait: the ships are the price |
+| **Proven.** Numbers for missions and sides that do not exist were accepted, giving ghost fleets and unannounced ones | Fixed at two levels |
+| **Proven.** The victory count stayed paused after a third party freed a relay | Fixed |
+| The host cannot limit accounts, remove anybody or stop a world | Adopted: registration code, empty a seat, close and reopen, twelve open worlds an account |
+| Receipts and notices grow for ever; reads are not limited | Adopted. Receipts are kept a week and the newest thousand notices a captain; reports and the ledger are kept. Reads are limited to 600 a minute |
+| Tests that would pass if the feature broke (connectivity, a token that was always empty, limits never exercised, reports) | Fixed |
+| World time runs while the host computer is off, so sieges finish unanswered | Not changed, and written in the README. The rest window covers a nightly shutdown if everybody chooses it; the host can also close the world |
+| Eight wrong passwords lock a name for five minutes, so somebody can lock a friend out | Accepted. The other choice is unlimited guessing |
+| An ally can open a contest, then leave the alliance and take the ships home | Accepted. It costs twelve hours without an alliance and a truce, and the brief requires a safe return |
+| At twenty seats relays lie one hop from some homes and five from others | Accepted. The rings turn, and it matters late. Noted as a limitation |
+
+Held: four-slot turns over the whole 1,925-hour cycle (725 lane states, six worlds): always connected, symmetric, and forecast as they happen. Single completion, conservation of ships and stock,
+membership and secrecy on every route, idempotency, CSRF and injection.

@@ -23,7 +23,7 @@ public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<
     private long WallMs => clock.GetUtcNow().ToUnixTimeMilliseconds();
 
     /// <summary>Never earlier than the last settled moment, even if the host's clock is set back.</summary>
-    private long WorldNow => Math.Max(_sim!.S.NowMs, _row.Paused ? _row.BaseWorldMs : _row.BaseWorldMs + Math.Max(0, WallMs - _row.BaseWallMs) * _row.Speed);
+    private long WorldNow => Math.Max(_sim!.S.NowMs, _row.Paused || _row.ClosedUtc is not null ? _row.BaseWorldMs : _row.BaseWorldMs + Math.Max(0, WallMs - _row.BaseWallMs) * _row.Speed);
 
     /// <summary>Wall-clock time of the next due event, or null when paused or idle.</summary>
     public long? NextWakeWallMs { get; private set; }
@@ -61,7 +61,9 @@ public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<
                         : new CommandResult(false, "command_reused", "That order number was already used for something else.");
             }
             await Settle(ct);
-            var result = _sim!.Execute(playerId, type, payload);
+            CommandResult result;
+            try { result = _sim!.Execute(playerId, type, payload); }
+            catch { _sim = null; throw; } // an order that broke half-way leaves nothing behind
             if (result.Ok)
                 await Commit(db => db.Receipts.Add(new ReceiptRow
                 {
@@ -96,9 +98,24 @@ public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<
 
     private async Task Settle(CancellationToken ct)
     {
-        if (_sim is null) await Load(ct);
-        if (_sim!.AdvanceTo(WorldNow) > 0) await Commit(_ => { }, ct);
-        else PlanWake();
+        HashSet<string>? aside = null;
+        while (true)
+        {
+            if (_sim is null) await Load(ct);
+            try
+            {
+                if (_sim!.AdvanceTo(WorldNow, aside) > 0) await Commit(_ => { }, ct);
+                else PlanWake();
+                return;
+            }
+            catch (EventFailedException e)
+            {
+                // Half an event must never be kept. Start again from the last commit and pass over the one that failed.
+                _sim = null;
+                logger.LogError(e, "An event failed in world {World} and was set aside. Please report this.", Id);
+                if ((aside ??= []).Count >= 50 || !aside.Add(e.Key)) throw;
+            }
+        }
     }
 
     private async Task Load(CancellationToken ct)
@@ -132,7 +149,9 @@ public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<
             var json = sim.S.Serialize();
             await db.Worlds.Where(w => w.Id == Id).ExecuteUpdateAsync(u => u
                 .SetProperty(w => w.StateJson, json).SetProperty(w => w.Version, sim.S.Version).SetProperty(w => w.BaseWorldMs, _row.BaseWorldMs)
-                .SetProperty(w => w.BaseWallMs, _row.BaseWallMs).SetProperty(w => w.Speed, _row.Speed).SetProperty(w => w.Paused, _row.Paused), ct);
+                .SetProperty(w => w.BaseWallMs, _row.BaseWallMs).SetProperty(w => w.Speed, _row.Speed).SetProperty(w => w.Paused, _row.Paused)
+                .SetProperty(w => w.ClosedUtc, _row.ClosedUtc), ct);
+            if (clock.GetUtcNow() - _tidied > TimeSpan.FromDays(1)) await Tidy(db, ct);
             await tx.CommitAsync(ct);
             sim.TakeOutbox();
         }
@@ -147,10 +166,26 @@ public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<
         catch (Exception e) { logger.LogWarning(e, "Could not notify watchers of {World}. They will catch up on reconnect.", Id); }
     }
 
+    private DateTimeOffset _tidied;
+
+    /// <summary>Once a day: receipts older than any retry, and notices far beyond what anybody is shown. Reports and the ledger are kept.</summary>
+    private async Task Tidy(Db db, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var old = now.UtcDateTime.AddDays(-7);
+        await db.Receipts.Where(r => r.WorldId == Id && r.AtUtc < old).ExecuteDeleteAsync(ct);
+        foreach (var p in _sim!.S.Players.Keys)
+        {
+            var edge = await db.Notices.Where(n => n.WorldId == Id && n.PlayerId == p).OrderByDescending(n => n.Id).Skip(1000).Select(n => (long?)n.Id).FirstOrDefaultAsync(ct);
+            if (edge is not null) await db.Notices.Where(n => n.WorldId == Id && n.PlayerId == p && n.Id <= edge).ExecuteDeleteAsync(ct);
+        }
+        _tidied = now;
+    }
+
     private void PlanWake()
     {
         var before = NextWakeWallMs;
-        NextWakeWallMs = _row.Paused || _sim!.NextDueMs is not { } due ? null : _row.BaseWallMs + (due - _row.BaseWorldMs + _row.Speed - 1) / _row.Speed;
+        NextWakeWallMs = _row.Paused || _row.ClosedUtc is not null || _sim!.NextDueMs is not { } due ? null : _row.BaseWallMs + (due - _row.BaseWorldMs + _row.Speed - 1) / _row.Speed;
         if (NextWakeWallMs is { } next && (before is null || next < before)) wake();
     }
 

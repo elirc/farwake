@@ -13,6 +13,9 @@ export function WorldPane() {
   const v = view.value!, s = snapshot.value!;
   const [history, setHistory] = useState<HistoryRow[]>([]);
   useEffect(() => { get<HistoryRow[]>(worldPath('/history')).then(setHistory).catch(() => {}); }, [v.version]);
+  const [ask, setAsk] = useState<string | null>(null); // whose seat to empty, or 'close'
+  const remove = async (id: string) => { setAsk(null); try { await del(worldPath(`/members/${id}`)); toast('The seat is empty. Invite somebody to take it over.', 'good'); await refresh(); } catch (e) { toast((e as Error).message, 'bad'); } };
+  const close = async () => { try { await post(worldPath('/close')); go('/'); } catch (e) { toast((e as Error).message, 'bad'); } };
   return (
     <Pane title={v.name} label="World" side="left" onClose={() => { drawer.value = null; }} tall footer={<button class="quiet" onClick={() => go('/')}>Leave for your worlds</button>}>
       <div class="stack">
@@ -22,7 +25,8 @@ export function WorldPane() {
         {v.restWindows && <Rest />}
         <section class="stack">
           <h3>Captains</h3>
-          {v.players.map((p) => <div class="spread" key={p.id}><button class="link" onClick={() => select(v.sites.find((x) => x.ownerId === p.id)?.id ?? null)}>{p.name}{p.allianceTag ? ` [${p.allianceTag}]` : ''}</button><span class="dim">{p.id === v.me.id ? 'you · ' : p.rival ? 'server-run · ' : p.vacant ? 'empty seat · ' : ''}{p.protected ? 'protected · ' : ''}{p.colonies} {p.colonies === 1 ? 'colony' : 'colonies'}</span></div>)}
+          {v.players.map((p) => <div class="spread wrap" key={p.id}><button class="link" onClick={() => select(v.sites.find((x) => x.ownerId === p.id)?.id ?? null)}>{p.name}{p.allianceTag ? ` [${p.allianceTag}]` : ''}</button><span class="dim">{p.id === v.me.id ? 'you · ' : p.rival ? 'server-run · ' : p.vacant ? 'empty seat · ' : ''}{p.protected ? 'protected · ' : ''}{p.colonies} {p.colonies === 1 ? 'colony' : 'colonies'}{s.host && !p.rival && !p.vacant && p.id !== v.me.id && <> · <button class="link" onClick={() => setAsk(ask === p.id ? null : p.id)}>Remove<span class="sr"> {p.name}</span></button></>}</span>
+            {ask === p.id && <div class="row wrap"><span>{p.name} loses access. Their colonies and ships stay for whoever you invite next.</span><button class="primary" onClick={() => void remove(p.id)}>Remove {p.name}</button><button onClick={() => setAsk(null)}>Keep</button></div>}</div>)}
         </section>
         <section class="stack">
           <h3>Sound</h3>
@@ -33,6 +37,14 @@ export function WorldPane() {
           {history.length === 0 && <p class="dim">Nothing has changed hands yet.</p>}
           {history.map((h) => <p key={h.id}><time class="dim">{localTime(h.atMs)}</time> {h.text}</p>)}
         </section>
+        {s.host && (
+          <section class="stack">
+            <h3>Close this world</h3>
+            {ask === 'close'
+              ? <div class="row wrap"><span>It stops where it is, for everybody. Nothing is deleted, and you can reopen it from your worlds.</span><button class="primary" onClick={() => void close()}>Close it</button><button onClick={() => setAsk(null)}>Keep it open</button></div>
+              : <div><button onClick={() => setAsk('close')}>Close this world</button></div>}
+          </section>
+        )}
       </div>
     </Pane>
   );

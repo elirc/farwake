@@ -125,7 +125,7 @@ public sealed partial class Simulation
             if (s.OwnerId is not { } o) return true;
             // A captain down to one colony is left alone to recover, and a person with two keeps them.
             if (me.ProtectedUntilMs > Now || sim.S.Players[o].ProtectedUntilMs > Now || realm[o] <= 1 || Crowded(o)) return false;
-            return !conquest || (!sim.IsLastColony(s) && (sim.S.Players[o].Rival || realm[o] > SmallRealm));
+            return !conquest || (!sim.IsLastColony(s) && sim.WithdrewUntil(s, me.Id) is null && (sim.S.Players[o].Rival || realm[o] > SmallRealm));
         }
 
         /// <summary>

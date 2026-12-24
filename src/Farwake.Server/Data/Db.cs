@@ -21,6 +21,8 @@ public sealed class WorldRow
     public int Speed { get; set; } = 1;
     public bool Paused { get; set; }
     public long Version { get; set; }
+    /// <summary>Set when its host closed it. A closed world stands still and is hidden, and can be opened again. Nothing is deleted.</summary>
+    public DateTime? ClosedUtc { get; set; }
     public required string StateJson { get; set; }
 }
 

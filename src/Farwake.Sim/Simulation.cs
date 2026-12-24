@@ -39,18 +39,33 @@ public sealed partial class Simulation(WorldState state)
 
     /// <summary>Runs everything due at or before <paramref name="t"/>, in the documented total order.</summary>
     /// <returns>Number of events that ran.</returns>
-    public int AdvanceTo(long t)
+    /// <param name="setAside">Keys of events that failed before. They are recorded and passed over instead of run.</param>
+    public int AdvanceTo(long t, IReadOnlySet<string>? setAside = null)
     {
         var ran = 0;
         while (TakeDue(t) is { } ev)
         {
             if (ev.DueMs > S.NowMs) S.NowMs = ev.DueMs;
-            Run(ev);
+            var key = $"{ev.Kind}/{ev.Seq}/{ev.DueMs}";
+            if (setAside?.Contains(key) == true) SetAside(ev);
+            else
+                try { Run(ev); }
+                catch (Exception e) { throw new EventFailedException(key, e); }
             ran++;
         }
         if (t > S.NowMs) S.NowMs = t;
         if (ran > 0) S.Version++;
         return ran;
+    }
+
+    /// <summary>A fault in one event must not stop a world. The fault is on record, and a fleet it concerned goes home.</summary>
+    private void SetAside(ScheduledEvent ev)
+    {
+        Log("event-failed", $"{ev.Kind} for {ev.Ref} failed and was set aside.");
+        if (ev.Kind != EventKind.Arrival || !S.Fleets.TryGetValue(ev.Ref, out var f) || f.ArriveMs != ev.DueMs) return;
+        if (f.State == FleetState.Outbound) { SendHome(f); return; }
+        (f.State, f.DepartMs, f.ArriveMs) = (FleetState.Adrift, Now, Now + B.StrandedRetryMinutes * 60_000L);
+        ScheduleArrival(f);
     }
 
     private ScheduledEvent? TakeDue(long t)
@@ -184,6 +199,12 @@ public sealed partial class Simulation(WorldState state)
         Out.Reports.Add(new Report(id, kind, Now, siteId, audience.OfType<string>().Distinct().ToList(), title, body));
         return id;
     }
+}
+
+/// <summary>An event threw. The state it was working on is half changed and must be thrown away.</summary>
+public sealed class EventFailedException(string key, Exception inner) : Exception($"Event {key} failed: {inner.Message}", inner)
+{
+    public string Key { get; } = key;
 }
 
 public sealed record BuildPayload(string? SiteId, string? Structure);

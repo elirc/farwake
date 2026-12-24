@@ -1,11 +1,13 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using Farwake.Server.Data;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 
 namespace Farwake.Server.Api;
 
-public sealed record Credentials(string? Name, string? Password);
+public sealed record Credentials(string? Name, string? Password, string? Code);
 
 public static class Accounts
 {
@@ -15,14 +17,18 @@ public static class Accounts
 
     public static void MapAccounts(this IEndpointRouteBuilder app)
     {
+        // Set Farwake:RegistrationCode when others can reach the server, and only people you tell can make accounts.
+        var code = app.ServiceProvider.GetRequiredService<IConfiguration>()["Farwake:RegistrationCode"];
         app.MapGet("/api/session", (HttpContext http, IAntiforgery csrf) =>
         {
             var token = csrf.GetAndStoreTokens(http).RequestToken;
-            return Results.Ok(new { name = http.User.Identity?.Name, csrf = token });
+            return Results.Ok(new { name = http.User.Identity?.Name, csrf = token, needsCode = !string.IsNullOrEmpty(code) });
         });
 
         app.MapPost("/api/register", async (Credentials c, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
         {
+            if (!string.IsNullOrEmpty(code) && !CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(code)), SHA256.HashData(Encoding.UTF8.GetBytes(c.Code?.Trim() ?? ""))))
+                return Fail(403, "code", "That registration code is not right. Ask whoever runs this server.");
             var user = new AppUser { UserName = c.Name?.Trim() };
             var made = await users.CreateAsync(user, c.Password ?? "");
             if (!made.Succeeded) return Fail(400, "register", string.Join(" ", made.Errors.Select(e => e.Description)));

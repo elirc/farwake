@@ -143,6 +143,15 @@ public static partial class Fixtures
 
 public sealed partial class Simulation
 {
+    /// <summary>Empties a seat. The captain's colonies, ships and alliance stay as they are for whoever takes it next.</summary>
+    public void VacateSeat(string playerId)
+    {
+        if (!S.Players.TryGetValue(playerId, out var p) || p.Rival || p.Vacant) throw new RuleException("no_such_captain", "Nobody is in that seat.");
+        p.Vacant = true;
+        Log("vacated", $"{p.Name}'s seat is empty.", p.Id);
+        S.Version++;
+    }
+
     /// <summary>A person takes over a named seat, colonies and all.</summary>
     public Player TakeSeat(string seatId, string name)
     {

@@ -25,9 +25,11 @@ public sealed class Host : WebApplicationFactory<Program>
     public string Dir { get; }
     public ManualClock Clock { get; }
     private readonly bool _keep;
+    private readonly Dictionary<string, string> _settings;
 
-    public Host(string? dir = null, ManualClock? clock = null, bool keep = false)
+    public Host(string? dir = null, ManualClock? clock = null, bool keep = false, Dictionary<string, string>? settings = null)
     {
+        _settings = settings ?? [];
         Dir = dir ?? Directory.CreateTempSubdirectory("farwake-test-").FullName;
         Clock = clock ?? new ManualClock();
         _keep = keep;
@@ -38,6 +40,7 @@ public sealed class Host : WebApplicationFactory<Program>
         b.UseSetting("Farwake:DataDir", Dir);
         b.UseSetting("Farwake:RateLimitFactor", "1000");
         b.UseSetting("Logging:LogLevel:Default", "Error");
+        foreach (var (k, v) in _settings) b.UseSetting(k, v);
         b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(Clock));
     }
 

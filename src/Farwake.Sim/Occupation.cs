@@ -104,6 +104,7 @@ public sealed partial class Simulation
         if (f.Mission == Mission.Raid && target.Colony is null) return "there is nothing to raid.";
         if (f.Mission == Mission.Conquest && target.Colony?.GraceUntilMs > Now) return "it changed hands moments ago.";
         if (f.Mission == Mission.Conquest && IsLastColony(target)) return "it is now its owner's last colony.";
+        if (f.Mission == Mission.Conquest && WithdrewUntil(target, f.OwnerId) is not null) return "you or an ally gave up an occupation there too recently.";
         return null;
     }
 
@@ -113,6 +114,11 @@ public sealed partial class Simulation
         var wave = TakeWave(f);
         if (!FightIn(wave, target, "Raid", out var last)) return;
         var alive = wave.Where(x => S.Fleets.ContainsKey(x.Id)).ToList();
+        if (alive.Count == 0)
+        {
+            PublishBattle(last! with { Verdict = $"{Names(wave)} beat the defenders of {target.Name}, but no ship was left to carry anything home." }, target, wave);
+            return;
+        }
         var (alloy, propellant) = Loot(alive, target);
         PublishBattle(last! with
         {
@@ -151,7 +157,8 @@ public sealed partial class Simulation
         var lead = alive.FirstOrDefault(x => x.Ships.ContainsKey(Ship.Anchor));
         if (lead is null)
         {
-            PublishBattle(last! with { Verdict = $"{Names(alive)} won the battle but lost every anchor, so there is no claim. Survivors are going home." }, target, wave);
+            PublishBattle(last! with { Verdict = alive.Count == 0 ? $"{Names(wave)} beat the defenders of {target.Name}, but no ship was left to claim it."
+                : $"{Names(alive)} won the battle but lost every anchor, so there is no claim. Survivors are going home." }, target, wave);
             foreach (var x in alive) SendHome(x);
             return;
         }
@@ -205,6 +212,13 @@ public sealed partial class Simulation
             PublishBattle(last with { Verdict = $"{NameOf(wave[0].OwnerId)} destroyed {occupier}'s occupying force and turned on the relief." }, target, [.. wave, .. occupiers]);
             EndOccupation(target, resume: false);
             var through = wave.Where(x => S.Fleets.ContainsKey(x.Id)).ToList();
+            if (through.Count == 0)
+            {
+                // They broke the occupation and died doing it. Nobody is left to fight the relief, which has the orbit to itself.
+                SettleRelief(target);
+                ResumeQueues(target);
+                return false;
+            }
             if (!Fight(through, [.. relief.Select(AsForce)], target, kind, "attackers", "relief", 0, out last))
             {
                 PublishBattle(last with { Verdict = $"The relief of {target.Name} held. The occupation is over." }, target, [.. wave, .. relief]);
@@ -343,10 +357,16 @@ public sealed partial class Simulation
     private void WithdrawOccupying(Fleet f)
     {
         var site = S.Sites[f.TargetId];
+        var o = site.Occupation;
         SendHome(f);
         TellOrbit(site, "withdrew", $"{NameOf(f.OwnerId)} withdrew {Describe(f.Ships)} from {site.Name}.");
         CheckAnchor(site);
+        // Otherwise a siege could be given up a minute before its end and begun again for ever, and the owner would never get to act.
+        if (site.Occupation is null && o is not null && site.OwnerId is not null) (site.Withdrew ??= new(StringComparer.Ordinal))[o.OccupierId] = Now + B.GraceHours * 3_600_000L;
     }
+
+    internal long? WithdrewUntil(Site site, string playerId) =>
+        site.Withdrew?.Where(x => x.Value > Now && Friendly(x.Key, playerId)).Select(x => (long?)x.Value).Max();
 
     /// <summary>An occupation lives only as long as one of the occupier's own anchors is there.</summary>
     private void CheckAnchor(Site site)
@@ -366,6 +386,7 @@ public sealed partial class Simulation
         site.Occupation = null;
         foreach (var f in OccupyingForces(site).ToList()) SendHome(f);
         if (resume) ResumeQueues(site);
+        TouchVictory(); // an occupied relay stops the count
         Log("occupation-end", $"Occupation {o.Id} of {site.Name} ended without a transfer.", o.OccupierId, site.Id);
     }
 
@@ -384,6 +405,7 @@ public sealed partial class Simulation
         site.OwnerId = winner.Id;
         site.Kind = SiteKind.Player;
         c.AcquiredMs = Now;
+        site.Withdrew = null;
         c.GraceUntilMs = Now + B.GraceHours * 3_600_000L;
 
         var anchorSpent = false;

@@ -11,7 +11,7 @@ public static class SimJson
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 }
 
@@ -107,6 +107,8 @@ public sealed class Site
     /// <summary>Null on an outpost: nothing is built there yet.</summary>
     public Colony? Colony { get; set; }
     public Occupation? Occupation { get; set; }
+    /// <summary>Captains who gave up an occupation here, and until when they and their allies may not begin another.</summary>
+    public SortedDictionary<string, long>? Withdrew { get; set; }
 }
 
 public sealed class Colony

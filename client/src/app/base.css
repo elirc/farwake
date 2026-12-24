@@ -34,7 +34,7 @@ input, select, textarea { font: 400 1rem/1.2 var(--text); color: var(--paper); b
 input[type='range'] { padding: 0; accent-color: var(--threat); background: none; border: 0; } input[type='checkbox'], input[type='radio'] { width: 18px; min-height: 18px; accent-color: var(--threat); }
 label { display: block; } label > span:first-child { display: block; font-size: .9rem; color: var(--paper-2); margin-bottom: 3px; }
 hr { border: 0; border-top: 1px solid var(--etch-dim); margin: 14px 0; }
-.row { display: flex; gap: 8px; align-items: center; } .row.wrap { flex-wrap: wrap; } .spread { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.row { display: flex; gap: 8px; align-items: center; } .row.wrap, .spread.wrap { flex-wrap: wrap; } .spread { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .stack { display: grid; gap: 12px; align-content: start; }
 
 /* Front door */

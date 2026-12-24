@@ -380,4 +380,69 @@ public class OccupationTests
         Assert.Equal("none", p.Sim.ViewFor(SeatC).Sites.Single(x => x.Id == "M05").Access);
         Assert.Null(p.Sim.ViewFor(SeatC).Sites.Single(x => x.Id == "M05").Colony);
     }
+
+    [Theory]
+    [InlineData("raid")]
+    [InlineData("conquest")]
+    public void A_stranger_who_dies_breaking_a_contested_occupation_leaves_the_orbit_to_the_relief(string mission)
+    {
+        var p = Occupied(s => Seat(s, "seat-d", "Dace", "O08", Fleet(raider: 9, interceptor: 1, anchor: 2)));
+        p.To(5, 55).Launch("seat-d", "O08", "M05", mission, new { raider = 9, interceptor = 1, anchor = 2 }); // four hops at an anchor's pace: 06:55
+        p.To(6, 0).Launch(SeatC, "M09", "M05", "reinforce", new { raider = 8 }); // 96 against 120 guard at 06:40: contested until 07:10
+        p.To(6, 41);
+        Assert.NotNull(Frontier(p).Occupation!.ContestedUntilMs);
+        p.To(6, 55); // 122 strike against 120 guard: the stranger wins, and loses everything
+        Assert.Null(Frontier(p).Occupation);
+        Assert.Empty(p.S.Fleets);
+        Assert.Equal(8, p.Ships("M05", "raider")); // the relief is home, not stuck in orbit
+        p.Must(SeatC, "build.enqueue", new { siteId = "M05", structure = "mine" });
+        p.To(12, 0);
+        Assert.Equal(SeatC, Frontier(p).OwnerId);
+    }
+
+    [Fact]
+    public void Giving_up_a_siege_bars_the_occupier_and_their_allies_for_two_hours_so_nobody_is_frozen_for_ever()
+    {
+        var p = Occupied().To(9, 19);
+        p.Must(SeatA, "fleet.recall", new { fleetId = p.S.Fleets.Values.Single(f => f.State == FleetState.Occupying).Id });
+        p.Must(SeatC, "build.enqueue", new { siteId = "M05", structure = "mine" });
+        p.To(9, 49);
+        Assert.Equal("withdrew", p.TryLaunch(SeatA, "O06", "M05", "conquest", new { raider = 8, anchor = 1 }).Code);
+        Arm(p.S, "I01", Fleet(raider: 4, anchor: 1));
+        Assert.Equal("withdrew", p.TryLaunch(SeatB, "I01", "M05", "conquest", new { raider = 4, anchor = 1 }).Code);
+        p.To(11, 19);
+        Assert.True(p.TryLaunch(SeatA, "O06", "M05", "conquest", new { raider = 8, anchor = 1 }).Ok);
+    }
+
+    [Theory]
+    [InlineData("7", "0")]
+    [InlineData("\"reinforce\"", "5")]
+    [InlineData("\"sabotage\"", "\"owner\"")]
+    public void Missions_that_do_not_exist_are_refused(string mission, string side)
+    {
+        var p = new Play(CinderCrossing());
+        var json = $$"""{"originId":"O06","targetId":"M05","mission":{{mission}},"side":{{side}},"ships":{"raider":1},"laneKey":"{{Orbits.LaneKey(p.S, p.S.NowMs)}}"}""";
+        Assert.False(p.Sim.Execute(SeatA, "fleet.launch", System.Text.Json.JsonDocument.Parse(json).RootElement).Ok);
+        Assert.Empty(p.S.Fleets);
+        var typed = new LaunchPayload("O06", "M05", (Mission)7, Side.Owner, new() { ["raider"] = 1 }, null, null, null);
+        Assert.Equal("bad_mission", Assert.Throws<RuleException>(() => p.Sim.QuoteLaunch(p.S.Players[SeatA], typed)).Code);
+    }
+
+    [Fact]
+    public void The_victory_count_resumes_when_a_strangers_raid_frees_the_relay()
+    {
+        var s = CinderCrossing();
+        foreach (var x in s.Sites.Values) x.Relay = false;
+        foreach (var id in new[] { "I10", "M15", "M05" }) { if (id != "M05") Give(s, id, SeatC, Fleet(), 1, 100, 100); s.Sites[id].Relay = true; }
+        Seat(s, "seat-d", "Dace", "O12", Fleet(raider: 60));
+        var p = new Play(s);
+        p.Sim.TouchVictory();
+        p.Launch(SeatA, "O06", "M05", "conquest", new { raider = 10, interceptor = 6, anchor = 1 });
+        p.To(5, 21);
+        Assert.Null(p.S.Victory.RunningSinceMs);
+        p.Launch("seat-d", "O12", "M05", "raid", new { raider = 60 });
+        p.To(p.S.Fleets.Values.Single(f => f.OwnerId == "seat-d").ArriveMs);
+        Assert.Null(p.S.Sites["M05"].Occupation);
+        Assert.Equal(p.S.NowMs, p.S.Victory.RunningSinceMs);
+    }
 }

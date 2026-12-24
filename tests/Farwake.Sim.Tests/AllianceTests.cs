@@ -80,7 +80,7 @@ public class AllianceTests
         Assert.Equal("not_allowed", p.Do(SeatB, "alliance.kick", new { playerId = SeatD }).Code);
         Assert.Equal("not_allowed", p.Do(SeatB, "alliance.kick", new { playerId = SeatA }).Code);
         Assert.Equal("yourself", p.Do(SeatA, "alliance.kick", new { playerId = SeatA }).Code);
-        Assert.Equal("bad_role", p.Do(SeatA, "alliance.role", new { playerId = SeatB, role = 7 }).Code);
+        Assert.Equal("bad_payload", p.Do(SeatA, "alliance.role", new { playerId = SeatB, role = 7 }).Code);
         Assert.Equal("bad_payload", p.Do(SeatA, "alliance.role", new { playerId = SeatB, role = "emperor" }).Code);
         p.Must(SeatB, "alliance.rally", new { siteId = "M05", arriveByMs = p.S.NowMs + Hour });
         p.Must(SeatB, "alliance.kick", new { playerId = SeatE });
