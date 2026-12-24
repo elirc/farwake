@@ -11,12 +11,15 @@ House rules for builders
 - Colour is never the only signal. 390 px wide works. Keyboard works. No inert controls.
 - Handoff: files changed, commands actually run with their result lines, what you saw, what is still risky.
 
-| # | Outcome | Owner | Files | State |
-|---|---|---|---|---|
-| 0 | Contracts, rules core, server, client shell, gate 1 | lead | everything not below | in progress |
-| 1 | Orbital chart, inspector, forecast, order composer, arrivals | Opus "map" | `client/src/map`, `client/src/orders` | next |
-| 2 | Alliances, SOS, relief planner, chat, pings, rally | Opus "alliance" | `Sim/Alliances.cs`, `Sim/Relief.cs`, `client/src/alliance`, `tests/.../AllianceTests.cs` | next |
-| 3 | Colony panel, resource bar, empire list, battle and occupation reports | Opus "colony" | `client/src/colony`, `client/src/war` | after 1 or 2 |
-| 4 | Rivals, guided sandbox, tutorial, away summary, help, long simulations | Opus "scenarios" | `Sim/Rivals.cs`, `Sim/Fixtures.cs`, `client/src/guide`, `tests/.../LongRunTests.cs` | after 2 |
-| 5 | Server failure and recovery tests, occupation edge cases, e2e gates 1-3 | lead with Opus "proof" | `tests/`, `e2e/` | continuous |
-| 6 | Fable gate reviews, fixes, docs | lead | `docs/` | at gates |
+| # | Outcome | Owner | State |
+|---|---|---|---|
+| 0 | Contracts, rules core, server, client shell, gate 1 | lead | done |
+| 1 | Orbital chart, inspector, forecast, order composer, arrivals | Opus "map" | done, integrated |
+| 2 | Alliances, SOS, relief planner, chat, pings, rally | Opus "alliance" | done, integrated |
+| 3 | Colony panel, resource bar, empire list, battle and occupation reports | Opus "colony" | done, integrated |
+| 4 | Rivals, sandboxes, tutorial, away summary, help, long simulations | Opus "scenarios" | done, integrated |
+| 5 | Moorings and dearer command after the long simulations | lead | done |
+| 6 | Gates 1, 2 and 3 in real browsers | lead | pass |
+| 7 | Gate 4: failure and recovery | lead | mostly covered; offline browser check to write |
+| 8 | Review of the whole: rules and server; play | Fable 5.2, two reviewers | running |
+| 9 | Clean install, backup and restore rehearsal, phone and desktop look, final critique | lead, then Fable 5.2 | next |
