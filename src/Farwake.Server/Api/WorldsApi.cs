@@ -10,11 +10,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Farwake.Server.Api;
 
 public sealed record CreateWorld(string? Name, int Seats, int Rivals, string? CallSign, int? RestStartHourUtc);
-public sealed record CreateSandbox(string? Fixture, string? CallSign);
+public sealed record CreateSandbox(string? Fixture, string? CallSign, int? Bots);
 public sealed record CreateInvite(string? SeatId, int MaxUses, int Hours);
 public sealed record AcceptInvite(string? CallSign, int? RestStartHourUtc);
 public sealed record CommandBody(string? CommandId, string? Type, JsonElement Payload);
 public sealed record ClockBody(string? Action, int? Speed, long? Ms);
+
+public sealed record SpawnBots(int Count, string? Name, BotStyle? Style, BotStrength Strength, int EveryMinutes, bool Social, string? SeatId);
+public sealed record BotSettings(BotStyle? Style, int? EveryMinutes, bool? Autopilot, bool? Social);
+public sealed record BotOrder(string? Action, string? SiteId, string? Text);
+public sealed record GrantBody(string? SiteId, Dictionary<string, int>? Ships, int Alloy, int Propellant);
 
 public static partial class WorldsApi
 {
@@ -62,7 +67,10 @@ public static partial class WorldsApi
         {
             await RoomForAnother(db, http);
             var (state, seat) = Fixtures.Create(c.Fixture ?? "");
-            var player = new Simulation(state).TakeSeat(seat, CleanCallSign(c.CallSign));
+            if (c.Bots is < 0 or > MaxSpawn) throw new RuleException("bad_bot", $"Start with 0 to {MaxSpawn} bots.");
+            var sim = new Simulation(state);
+            var player = sim.TakeSeat(seat, CleanCallSign(c.CallSign));
+            for (var i = 0; i < (c.Bots ?? 0); i++) sim.SpawnBot(new BotSpec(Style: Mixed(i), Strength: BotStrength.Settled));
             return Json(await Save(db, http, state, player.Id, c.Fixture, 60, clock.GetUtcNow()));
         }).RequireRateLimiting("create");
 
@@ -104,7 +112,15 @@ public static partial class WorldsApi
             var db = http.RequestServices.GetRequiredService<Db>();
             var member = await db.Members.AsNoTracking().SingleOrDefaultAsync(m => m.WorldId == id && m.UserId == me && db.Worlds.Any(w => w.Id == id && w.ClosedUtc == null));
             if (member is null) return Accounts.Fail(404, "no_such_world", "There is no such world, or you are not part of it.");
-            http.Items["player"] = member.PlayerId;
+            http.Items["seat"] = http.Items["player"] = member.PlayerId;
+            // A host may sit in a bot's chair. Everything below then answers as it would to a person in that seat.
+            if (http.Request.Query["as"].ToString() is { Length: > 0 } bot)
+            {
+                await RequireHost(db, id, http);
+                if (!await http.RequestServices.GetRequiredService<WorldRegistry>().Get(id).Read((s, _) => s.S.Sandbox && s.IsBot(bot), http.RequestAborted))
+                    throw new RuleException("not_a_bot", "You can only play for a bot, in a sandbox.");
+                http.Items["player"] = bot;
+            }
             return await next(ctx);
         });
 
@@ -116,7 +132,7 @@ public static partial class WorldsApi
             var me = http.User.UserId();
             return await w.Get(id).Read((s, row) => Results.Text(JsonSerializer.Serialize(new
             {
-                worldId = id, speed = row.Speed, paused = row.Paused, host = row.HostUserId == me, fixture = row.Fixture,
+                worldId = id, speed = row.Speed, paused = row.Paused, host = row.HostUserId == me, seat = SeatOf(http), fixture = row.Fixture,
                 serverMs = clock.GetUtcNow().ToUnixTimeMilliseconds(), view = s.ViewFor(PlayerOf(http)),
             }, SimJson.Options), "application/json"), ct);
         });
@@ -206,7 +222,7 @@ public static partial class WorldsApi
         world.MapDelete("/members/{playerId}", async (string id, string playerId, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
         {
             await RequireHost(db, id, http);
-            if (playerId == PlayerOf(http)) throw new RuleException("own_seat", "You host this world. Close it instead.");
+            if (playerId == SeatOf(http)) throw new RuleException("own_seat", "You host this world. Close it instead.");
             await w.Get(id).Change(async (sim, _, tx) =>
             {
                 sim.VacateSeat(playerId);
@@ -254,7 +270,7 @@ public static partial class WorldsApi
                         if (row.Fixture is null) throw new RuleException("no_fixture", "This sandbox has no opening position to return to.");
                         tx.Archives.Add(new ArchiveRow { WorldId = id, AtUtc = clock.GetUtcNow().UtcDateTime, StateJson = sim.S.Serialize() });
                         var (fresh, _) = Fixtures.Create(row.Fixture);
-                        foreach (var p in sim.S.Players.Values.Where(p => !p.Vacant && !p.Rival)) new Simulation(fresh).TakeSeat(p.Id, p.Name);
+                        new Simulation(fresh).BringBack(sim.S);
                         // Versions only ever rise, so open browsers accept the restored position. Old reports keep their ids.
                         (fresh.Version, fresh.NextId) = (sim.S.Version + 1, Math.Max(fresh.NextId, sim.S.NextId));
                         host.Replace(fresh);
@@ -269,9 +285,66 @@ public static partial class WorldsApi
             }, ct);
             return Json(await host.Read((s, _) => new { ok = true, nowMs = s.S.NowMs }, ct));
         });
+
+        // ---- Bots: stand-ins for people, for the host of a sandbox. The rules refuse all of it anywhere else. ----
+
+        world.MapGet("/bots", async (string id, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireSandboxHost(db, id, http);
+            return Json(await w.Get(id).Read((s, _) => new
+            {
+                bots = s.Bots(), max = Simulation.MaxCaptains, captains = s.S.Players.Count, vacant = s.S.Players.Values.Where(p => p.Vacant).Select(p => new { p.Id, p.Name }).ToList(),
+            }, ct));
+        });
+
+        world.MapPost("/bots", async (string id, SpawnBots c, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireSandboxHost(db, id, http);
+            if (c.Count is < 1 or > MaxSpawn) throw new RuleException("bad_bot", $"Add 1 to {MaxSpawn} bots at a time.");
+            if (c.Count > 1 && (c.Name is not null || c.SeatId is not null)) throw new RuleException("bad_bot", "A name or a seat is for one bot.");
+            var name = string.IsNullOrWhiteSpace(c.Name) ? null : CleanCallSign(c.Name);
+            return Json(await w.Get(id).Change(async (sim, _, tx) =>
+            {
+                var already = sim.Bots().Count;
+                var made = Enumerable.Range(0, c.Count).Select(i => sim.SpawnBot(new BotSpec(name, c.Style ?? Mixed(already + i), c.EveryMinutes, c.Strength, c.Social, c.SeatId))).ToList();
+                // Reports and notices of whoever sat here before are not the bot's, nor for the host to read through it.
+                await tx.ReportReaders.Where(r => r.WorldId == id && r.PlayerId == c.SeatId).ExecuteDeleteAsync(ct);
+                await tx.Notices.Where(n => n.WorldId == id && n.PlayerId == c.SeatId).ExecuteDeleteAsync(ct);
+                return new { ids = made.Select(p => p.Id), message = made.Count == 1 ? $"{made[0].Name} is in the game." : $"{made.Count} bots are in the game." };
+            }, ct));
+        }).RequireRateLimiting("command");
+
+        // "all" stands for every bot in the two routes below. No captain can have that id.
+        world.MapPost("/bots/{botId}/settings", async (string id, string botId, BotSettings c, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireSandboxHost(db, id, http);
+            await w.Get(id).Change((sim, _, _) =>
+            {
+                foreach (var b in botId == "all" ? sim.Bots().Select(x => x.Id) : [botId]) sim.SetBot(b, c.Style, c.EveryMinutes, c.Autopilot, c.Social);
+                return Task.FromResult(true);
+            }, ct);
+            return Json(new { ok = true });
+        }).RequireRateLimiting("command");
+
+        world.MapPost("/bots/{botId}/orders", async (string id, string botId, BotOrder c, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireSandboxHost(db, id, http);
+            return Json(new { message = await w.Get(id).Change((sim, _, _) => Task.FromResult(c.Action == "ally" ? sim.AllyBot(SeatOf(http), botId)
+                : botId == "all" ? sim.DirectAllBots(c.Action, c.SiteId, c.Text) : sim.DirectBot(botId, c.Action, c.SiteId, c.Text)), ct) });
+        }).RequireRateLimiting("command");
+
+        world.MapPost("/grants", async (string id, GrantBody c, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireSandboxHost(db, id, http);
+            return Json(new { message = await w.Get(id).Change((sim, _, _) => Task.FromResult(sim.Grant(SeatOf(http), c.SiteId, c.Ships, c.Alloy, c.Propellant)), ct) });
+        }).RequireRateLimiting("command");
     }
 
+    /// <summary>Whom this request plays for. The caller's own seat, unless a host is sitting in for a bot.</summary>
     private static string PlayerOf(HttpContext http) => (string)http.Items["player"]!;
+    private static string SeatOf(HttpContext http) => (string)http.Items["seat"]!;
+    private const int MaxSpawn = 10;
+    private static BotStyle Mixed(int i) => (BotStyle)(i % 3);
     private static int? Hour(int? h) => h is null or (>= 0 and <= 23) ? h : throw new RuleException("bad_hour", "Choose an hour from 0 to 23.");
 
     private const int MaxOpenWorlds = 12;
@@ -286,6 +359,13 @@ public static partial class WorldsApi
     {
         var me = http.User.UserId();
         if (!await db.Worlds.AnyAsync(w => w.Id == id && w.HostUserId == me)) throw new RuleException("host_only", "Only the host of this world can do that.");
+    }
+
+    /// <summary>Asked before the world is touched: a refusal inside a change makes the world load again.</summary>
+    private static async Task RequireSandboxHost(Db db, string id, HttpContext http)
+    {
+        await RequireHost(db, id, http);
+        if (!await db.Worlds.AnyAsync(w => w.Id == id && w.Sandbox)) throw new RuleException("not_a_sandbox", "Bots and other test controls exist only in sandboxes.");
     }
 
     private static async Task<(InviteRow, WorldRow)> FindInvite(Db db, string token, TimeProvider clock)

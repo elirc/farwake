@@ -25,7 +25,7 @@ export function Inspector() {
           <SiteGlyph site={s} size={64} />
           <div>
             <p class="insp-kind">{kindText(s)}, {ringNames[s.ring].toLowerCase()} ring</p>
-            {owner && s.access !== 'own' && <p class="insp-owner"><OwnerMark playerId={s.ownerId} /> {captain(s.ownerId)}{owner.rival && <span class="dim"> server-run</span>}</p>}
+            {owner && s.access !== 'own' && <p class="insp-owner"><OwnerMark playerId={s.ownerId} /> {captain(s.ownerId)}{(owner.rival || owner.bot) && <span class="dim"> {owner.bot ? 'bot' : 'server-run'}</span>}</p>}
             {from && from !== s.id && hops != null && <p class="dim">{hops} {hops === 1 ? 'hop' : 'hops'} from {siteName(from)}{at == null ? ' now' : <strong class="threat"> in the forecast</strong>}</p>}
             {s.kind !== 'berth' && trait && <p class="insp-trait"><TraitGlyph trait={s.trait} /> {trait.label}: {trait.blurb.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</p>}
           </div>

@@ -4,7 +4,7 @@ namespace Farwake.Sim;
 
 public sealed record MeView(string Id, string Name, int Colour, string HomeId, string? AllianceId, long ProtectedUntilMs, int? RestStartHour, int? PendingRestStartHour,
     long? PendingRestFromMs, long AllianceBarredUntilMs, long SeenMs, int GuideStep, int CommandUsed, int CommandCapacity, int FuelPercent, int MooringsUsed, int Moorings);
-public sealed record PlayerView(string Id, string Name, int Colour, string? AllianceId, string? AllianceTag, bool Rival, bool Vacant, bool Protected, int Colonies, int? RestStartHour);
+public sealed record PlayerView(string Id, string Name, int Colour, string? AllianceId, string? AllianceTag, bool Rival, bool Vacant, bool Protected, int Colonies, int? RestStartHour, bool Bot);
 public sealed record OrbitView(int[] Offsets, long[] PeriodsMs, string LaneKey, long NextTurnMs);
 public sealed record OccupationView(string OccupierId, long StartedMs, long RequiredMs, long ElapsedMs, long? RunningSinceMs, long? ContestedUntilMs, long? EndsMs,
     bool Resting, IReadOnlyList<FleetView>? Forces, int? Guard);
@@ -34,7 +34,7 @@ public sealed partial class Simulation
                 100 + B.FuelPercentPerExtraColony * Math.Max(0, ColoniesOf(me.Id).Count() - B.FreeColonies), MooringsUsed(me.Id), Moorings(me.Id)),
             new OrbitView(S.RingOffsets, [Orbits.PeriodMs(S, 0), Orbits.PeriodMs(S, 1), Orbits.PeriodMs(S, 2)], Orbits.LaneKey(S, Now), Orbits.NextTurnMs(S, Now)),
             [.. S.Players.Values.Select(p => new PlayerView(p.Id, p.Name, p.Colour, p.AllianceId, p.AllianceId is null ? null : S.Alliances[p.AllianceId].Tag, p.Rival, p.Vacant,
-                p.ProtectedUntilMs > Now, ColoniesOf(p.Id).Count(), RestHourOf(p)))],
+                p.ProtectedUntilMs > Now, ColoniesOf(p.Id).Count(), RestHourOf(p), p.Bot is not null))],
             [.. S.Sites.Values.Select(s => SiteFor(me, s))],
             [.. S.Fleets.Values.Where(f => Friendly(f.OwnerId, me.Id)).Select(ViewOf)],
             Threats(me),

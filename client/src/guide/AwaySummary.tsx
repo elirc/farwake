@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { get } from '../core/api';
 import { ago, playerName, siteName, span } from '../core/format';
-import { draft, drawer, now, openReport, order, select, snapshot, view, worldPath } from '../core/store';
+import { acting, draft, drawer, now, openReport, order, select, snapshot, view, worldPath } from '../core/store';
 import type { Notice, Site, View } from '../core/types';
 import './guide.css';
 
@@ -18,7 +18,7 @@ const tucked = signal(false);
 const longAway = (sinceMs: number, nowMs: number, speed: number) => nowMs - sinceMs >= 30 * MINUTE && (nowMs - sinceMs) / speed >= 3 * MINUTE;
 
 export function AwaySummary() {
-  const s = snapshot.value, id = s?.worldId;
+  const id = acting.value ? undefined : snapshot.value?.worldId; // a bot is not told what it missed
   useEffect(() => {
     if (!id) return;
     let live = true, busy = false;

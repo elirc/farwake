@@ -1,6 +1,6 @@
 import { computed, effect, signal } from '@preact/signals';
 import { get } from '../core/api';
-import { drawer, openReport, view, worldId, worldPath } from '../core/store';
+import { drawer, openReport, chair, view, worldPath } from '../core/store';
 import type { Notice, ReportHead } from '../core/types';
 
 /** Report heads for the world on screen, newest first, and the server's one-line verdict on each where it sent one. */
@@ -14,7 +14,7 @@ export const numberOf = (id: string) => Number(id.replace(/\D/g, '')) || 0;
 export const isNew = (r: ReportHead) => numberOf(r.id) > lastRead.value;
 export const reportsBadge = computed(() => (heads.value ?? []).filter(isNew).length);
 
-const key = () => `farwake.reports.${worldId.value}`;
+const key = () => `farwake.reports.${chair.value}`;
 export function markRead(id: string) {
   const n = numberOf(id);
   if (n <= lastRead.value) return;
@@ -29,14 +29,14 @@ async function load() {
   clearTimeout(timer); timer = undefined;
   if (loading) { again = true; return; }
   loading = true;
-  const id = worldId.peek();
+  const id = chair.peek();
   try {
     if (!id) return;
     last = Date.now();
     const list = await get<ReportHead[]>(worldPath('/reports'));
     const fresh = list.some((r) => r.kind !== 'scout-lost' && !verdicts.peek().has(r.id));
     const notices = watching.peek() && fresh ? await get<Notice[]>(worldPath('/notices')) : [];
-    if (worldId.peek() !== id) return;
+    if (chair.peek() !== id) return;
     // Reports are numbered in the order things happened, which settles two in the same instant.
     heads.value = list.sort((a, b) => b.atMs - a.atMs || numberOf(b.id) - numberOf(a.id));
     failed.value = false;
@@ -45,19 +45,19 @@ async function load() {
       for (const n of notices) if (n.reportId && !m.has(n.reportId)) m.set(n.reportId, n.text);
       verdicts.value = m;
     }
-  } catch { if (worldId.peek() === id) failed.value = true; }
+  } catch { if (chair.peek() === id) failed.value = true; }
   finally { loading = false; if (again) { again = false; void load(); } }
 }
 export const reload = () => void load();
 
 effect(() => {
-  const id = worldId.value;
+  const id = chair.value;
   heads.value = null; verdicts.value = new Map(); failed.value = false; last = 0;
   let n = 0;
   try { n = id ? Number(localStorage.getItem(key())) || 0 : 0; } catch { /* as above */ }
   lastRead.value = n;
 });
-const version = computed(() => (view.value ? `${worldId.value}/${view.value.version}` : null));
+const version = computed(() => (view.value ? `${chair.value}/${view.value.version}` : null));
 effect(() => {
   if (!version.value) return;
   if (watching.value) { void load(); return; }

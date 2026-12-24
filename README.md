@@ -17,6 +17,18 @@ An **ordinary world** runs in real time, day and night, also while every browser
 happen on time all the same, so choose rest hours that cover a nightly shutdown, or close the world for a longer break.
 Ordinary worlds have no time controls. Sandboxes do: World panel, *Sandbox time*. Every sandbox is separate, and starting one never touches another world.
 
+## Test alone, with bots
+**Open a proving ground** on the start page gives you a fast sandbox with as many bots as you ask for. Bots stand in for real players: they have names, homes and habits, build, scout, raid and conquer, join
+alliances, and answer calls for help. They act only through the orders a person can give. In any sandbox you host, the **Bots** panel (key 7) lets you
+
+- add bots, up to 20 captains in the world, and choose their strength, way of playing and how often they look at the game, or make them absent;
+- order one bot or all of them to scout, raid, conquer or defend the place you picked on the chart, call for help, chat, or take a turn at once;
+- switch a bot's autopilot off, or **play its seat** yourself: you then see and command only what that captain can;
+- give ships and stock to yourself or to a bot, and send a bot away. A friend or another bot can take the empty seat.
+
+None of this exists in an ordinary world. If you invite friends into a sandbox, they see which captains are bots. You can never play for a friend, give to one or see their secrets, but a bot
+they take into their alliance shows you what it is shown. A bot put into a friend's old seat starts without that friend's alliance, reports and photographs.
+
 ## Play with friends
 1. In your world open **World**, then **Make an invitation link**. Each link works once and lasts 72 hours. You can withdraw unused links there.
 2. Your friend opens the link, creates their own account and picks a call sign. To try it alone, use a second browser or a private window: each has its own session.
@@ -59,6 +71,7 @@ cd e2e && npm ci && npx playwright install chromium && cd ..
 ./start.sh   # once, to build the client; then stop it
 dotnet build src/Farwake.Server && ./stage.sh e2e && (cd e2e && npx playwright test)
 ```
+On a machine busy with other work, set `FARWAKE_SLOW=3` so the browser tests wait longer.
 The browser tests start and kill their own servers on ports 5391 to 5399 with throwaway data.
 
 ## Where things are

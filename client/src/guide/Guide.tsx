@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { post } from '../core/api';
-import { drawer, now, refresh, snapshot, toast, view, worldPath } from '../core/store';
+import { acting, drawer, now, refresh, snapshot, toast, view, worldPath } from '../core/store';
 import { Icon } from '../ui/bits';
 import { away } from './AwaySummary';
 import { CLAIM, FINISHED, firstEvening, HELD, LESSON, lesson, setStep } from './state';
@@ -16,9 +16,20 @@ const folded = signal(false);
  */
 export function Guide() {
   const v = view.value, s = snapshot.value;
-  if (!v || !s || v.me.guideStep >= FINISHED || away.value) return null;
+  if (!v || !s || v.me.guideStep >= FINISHED || away.value || acting.value) return null;
   if (s.fixture && !LESSON[s.fixture]) return null;
   return <Coach key={s.worldId} target={s.fixture ? LESSON[s.fixture] : undefined} />;
+}
+
+/** Publishes the height of whatever sits in the coach's place, for guide.css. */
+export function useStrip(ref: { current: HTMLElement | null }, shown: unknown) {
+  useEffect(() => {
+    const el = ref.current, root = document.documentElement;
+    if (!el) return;
+    const watch = new ResizeObserver(() => root.style.setProperty('--coach', `${el.offsetHeight + 6}px`));
+    watch.observe(el);
+    return () => { watch.disconnect(); root.style.removeProperty('--coach'); };
+  }, [shown]);
 }
 
 function Coach({ target }: { target?: string }) {
@@ -40,13 +51,7 @@ function Coach({ target }: { target?: string }) {
 
   // Panels, lists and messages keep clear of the coach, whatever its height.
   const card = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = card.current, root = document.documentElement;
-    if (!el) return;
-    const watch = new ResizeObserver(() => root.style.setProperty('--coach', `${el.offsetHeight + 6}px`));
-    watch.observe(el);
-    return () => { watch.disconnect(); root.style.removeProperty('--coach'); };
-  }, [at >= steps.length]);
+  useStrip(card, at >= steps.length);
 
   const step = steps[at];
   const paused = snapshot.value!.paused, sandbox = v.sandbox && snapshot.value!.host;

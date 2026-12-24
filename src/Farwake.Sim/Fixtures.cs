@@ -75,12 +75,24 @@ public static partial class Fixtures
         "cinder-crossing" => (CinderCrossing(), SeatA),
         "first-wake" => (FirstWake(), SeatA),
         "long-frontier" => (LongFrontier(), SeatA),
+        "proving-ground" => (ProvingGround(), SeatA),
         _ => throw new RuleException("no_such_fixture", "There is no such sandbox."),
     };
 }
 
 public static partial class Fixtures
 {
+    /// <summary>An ordinary generated map with one settled captain and eleven free berths, for the host to fill with bots.</summary>
+    public static WorldState ProvingGround()
+    {
+        var s = Generation.Create(new WorldOptions("Proving Ground", 41, 12, 0, Sandbox: true, RestWindows: false));
+        var sim = new Simulation(s);
+        sim.AddPlayer(SeatA, "Host");
+        sim.Equip(SeatA, BotStrength.Settled);
+        sim.VacateSeat(SeatA);
+        return s;
+    }
+
     /// <summary>
     /// The guided sandbox. The newcomer's home and the target lie two hops apart on the same ring, so no turn of the rings can part them; the
     /// rival's home is six hops beyond, so its relief takes an hour. It starts at 01:00. At 07:00 the middle ring turns and brings the home to
@@ -147,7 +159,7 @@ public sealed partial class Simulation
     public void VacateSeat(string playerId)
     {
         if (!S.Players.TryGetValue(playerId, out var p) || p.Rival || p.Vacant) throw new RuleException("no_such_captain", "Nobody is in that seat.");
-        p.Vacant = true;
+        (p.HeldByPerson, p.Vacant, p.Bot) = (p.HeldByPerson || p.Bot is null, true, null);
         Log("vacated", $"{p.Name}'s seat is empty.", p.Id);
         S.Version++;
     }
@@ -157,7 +169,7 @@ public sealed partial class Simulation
     {
         if (!S.Players.TryGetValue(seatId, out var p) || !p.Vacant) throw new RuleException("seat_taken", "That seat is not free.");
         if (S.Players.Values.Any(x => x != p && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))) throw new RuleException("name_taken", "Another captain here already uses that call sign.");
-        (p.Name, p.Vacant, p.SeenMs, p.GuideStep) = (name, false, Now, 0);
+        (p.Name, p.Vacant, p.Bot, p.SeenMs, p.GuideStep) = (name, false, null, Now, 0);
         S.Version++;
         return p;
     }

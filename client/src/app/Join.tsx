@@ -24,7 +24,7 @@ export function Join({ token }: { token: string }) {
         {info && <>
           <p>{info.sandbox ? 'A private sandbox running 60 times faster than real time. A seat is waiting for you.' : 'A real-time world. A home colony is waiting for you.'}</p>
           <label><span>Your call sign</span><input name="callSign" required minLength={2} maxLength={24} defaultValue={user.value ?? ''} autoFocus /></label>
-          {!info.sandbox && <label><span>Your eight rest hours begin at (your local time)</span><select name="rest" defaultValue="23">{Array.from({ length: 24 }, (_, h) => <option value={h}>{String(h).padStart(2, '0')}:00</option>)}</select></label>}
+          {!info.sandbox && <label><span>Your eight rest hours begin at (your local time)</span><select name="rest">{Array.from({ length: 24 }, (_, h) => <option value={h} selected={h === 23}>{String(h).padStart(2, '0')}:00</option>)}</select></label>}
           <button class="primary">Take your seat</button>
         </>}
         <button type="button" class="link" onClick={() => go('/')}>Back to your worlds</button>

@@ -19,3 +19,7 @@ lets the quote promise a return time.
 leave and anyone may join. It is the moment the alliance channel exists for.
 
 **Rivals use the same door.** They see what a player would see and act through the same command handler.
+
+**Bots are captains, not a mode.** A bot is an ordinary player with a plan attached. Invitations, protection, notices, reports and views treat it as a person, so what is tested with bots is what people
+will meet. It borrows the rivals' judgement without their manners: rivals hold back from people, a stand-in for a person must not. `?as=` reuses each existing read and order instead of adding a second set,
+which means a host in a bot's seat gets that seat's filtered view and nothing more. All of it is refused outside sandboxes inside the rules themselves, not only at the door.

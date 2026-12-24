@@ -26,10 +26,18 @@ public sealed partial class Simulation
     private void OnRivalThink(ScheduledEvent ev)
     {
         // First of all the next one, so that whatever goes wrong below, the world and this rival both carry on.
-        Schedule(EventKind.RivalThink, Now + B.RivalThinkMinutes * 60_000L, ev.Ref);
-        if (!S.Players.TryGetValue(ev.Ref, out var me) || !me.Rival || me.Vacant) return;
-        try { new RivalMind(this, me).Think(); }
+        if (!S.Players.TryGetValue(ev.Ref, out var me) || (!me.Rival && me.Bot is null)) return; // a bot's seat was given up
+        Schedule(EventKind.RivalThink, Now + (me.Bot?.EveryMinutes ?? B.RivalThinkMinutes) * 60_000L, ev.Ref);
+        if (me.Vacant || me.Bot is { Autopilot: false }) return;
+        try { Turn(me); }
         catch (Exception e) { Log("rival-error", $"{me.Name} lost the thread: {e.GetType().Name}, {e.Message}", me.Id); }
+    }
+
+    private void Turn(Player me)
+    {
+        if (me.Bot?.Style == BotStyle.Idle) return;
+        if (me.Bot is { Social: true } && (me.AllianceId is not null || S.Alliances.Values.Any(a => a.Invites.Any(i => i.PlayerId == me.Id)))) new RivalMind(this, me).Mix();
+        new RivalMind(this, me).Think(); // a fresh look, because an answered call has changed its fleets
     }
 
     /// <summary>Gives every server-run captain a first turn. For fixtures, whose clock is rewound after seating.</summary>
@@ -82,7 +90,7 @@ public sealed partial class Simulation
         public RivalMind(Simulation sim, Player me)
         {
             (this.sim, this.me, b) = (sim, me, sim.B);
-            habit = Habits.Of(TemperamentOf(me.Name));
+            habit = Habits.Of(me.Bot?.Style switch { null => TemperamentOf(me.Name), BotStyle.Raider => Temperament.Raider, BotStyle.Builder => Temperament.Hoarder, _ => Temperament.Patient });
             mine = [.. sim.ColoniesOf(me.Id)];
             open = [.. mine.Where(s => s.Occupation is null)];
             fleets = [.. sim.S.Fleets.Values.Where(f => f.OwnerId == me.Id)];
@@ -123,6 +131,9 @@ public sealed partial class Simulation
             if (IsMine(s) || s.Kind == SiteKind.Berth || s.Occupation is not null || aimed.Contains(s.Id)) return false;
             if (s.Relay && (me.ProtectedUntilMs > Now || (Now < NoVictoryBefore && relays >= 2))) return false;
             if (s.OwnerId is not { } o) return true;
+            if (sim.Friendly(me.Id, o) || sim.AtTruce(me.Id, o)) return false;
+            // A bot stands in for a person, and people do not hold back. Only the rules protect others from it.
+            if (me.Bot is not null) return me.ProtectedUntilMs <= Now && sim.S.Players[o].ProtectedUntilMs <= Now && (!conquest || (!sim.IsLastColony(s) && sim.WithdrewUntil(s, me.Id) is null && !(s.Colony?.GraceUntilMs > Now)));
             // A captain down to one colony is left alone to recover, and a person with two keeps them.
             if (me.ProtectedUntilMs > Now || sim.S.Players[o].ProtectedUntilMs > Now || realm[o] <= 1 || Crowded(o)) return false;
             return !conquest || (!sim.IsLastColony(s) && sim.WithdrewUntil(s, me.Id) is null && (sim.S.Players[o].Rival || realm[o] > SmallRealm));
@@ -134,7 +145,7 @@ public sealed partial class Simulation
         /// </summary>
         private bool Crowded(string victim)
         {
-            if (sim.S.Players[victim].Rival) return false;
+            if (me.Bot is not null || sim.S.Players[victim].Rival) return false;
             return crowded.TryGetValue(victim, out var known) ? known : crowded[victim] = CountHostile(victim);
         }
 
@@ -177,7 +188,12 @@ public sealed partial class Simulation
         /// <summary>The only thing resembling chance: a hash of the seed, the captain, the question and the period.</summary>
         private int Roll(string question, int sides, long every) => (int)(Hash($"{sim.S.Seed}/{me.Id}/{question}/{Now / every}") % (uint)sides);
 
-        private bool Order(string type, object payload) => sim.Execute(me.Id, type, JsonSerializer.SerializeToElement(payload, SimJson.Options)).Ok;
+        private bool Order(string type, object payload)
+        {
+            var r = sim.Execute(me.Id, type, JsonSerializer.SerializeToElement(payload, SimJson.Options));
+            if (r.Ok) sim.Remember(me, r.Message);
+            return r.Ok;
+        }
         private bool Launch(Site from, Site to, Mission mission, Dictionary<string, int> ships, Side side = Side.Owner)
         {
             // Asked first because a refusal is an exception and costs far more time than an answer.
@@ -195,6 +211,37 @@ public sealed partial class Simulation
             if (interceptors > 0) d[Ship.Interceptor] = interceptors;
             if (anchors > 0) d[Ship.Anchor] = anchors;
             return d;
+        }
+
+        // ---- 0. Company. Only bots, which stand in for people, have any. ----
+
+        public void Mix()
+        {
+            if (me.AllianceId is null)
+            {
+                if (sim.S.Alliances.Values.FirstOrDefault(a => a.Invites.Any(i => i.PlayerId == me.Id)) is not { } inviter || !Order("alliance.accept", new { allianceId = inviter.Id })) return;
+                Order("alliance.say", new { text = "Hello, and thanks for the invitation. Shout if you need ships." });
+            }
+            var ours = sim.S.Alliances[me.AllianceId!];
+            foreach (var site in mine.Where(s => s.Occupation is not null && !ours.Sos.Any(x => x.SiteId == s.Id && x.ById == me.Id)))
+                Order("sos.raise", new { siteId = site.Id, note = $"They are in my orbit at {site.Name}. Can anyone get here?" });
+            foreach (var call in ours.Sos.Where(x => x.ById != me.Id).ToList()) Answer(call);
+        }
+
+        /// <summary>Sends what the relief planner suggests to a person in the same seat, from the first colony that would be in time, if it is not a waste of ships.</summary>
+        private void Answer(Sos call)
+        {
+            if (sim.NeedOf(call) is null || fleets.Any(f => f.TargetId == call.SiteId && f.Mission == Mission.Reinforce && f.State is not FleetState.Returning)) return;
+            var site = sim.S.Sites[call.SiteId];
+            var plan = sim.PlanRelief(me.Id, call.Id);
+            // An ally is shown who holds the orbit, as in a browser.
+            var guard = call.Side == Side.Owner && site.Occupation is not null ? sim.OccupyingForces(site).Sum(f => (long)sim.GuardOf(f.Ships)) : 0;
+            foreach (var o in plan.Options.Where(o => o.Blocked is null && o is { Affordable: true, Now.InTime: true } && o.Strike * 1000L >= guard * b.ContestedRatioPermille))
+            {
+                if (!Launch(sim.S.Sites[o.SiteId], site, Mission.Reinforce, o.Ships.ToDictionary(), call.Side)) continue;
+                Order("alliance.say", new { text = $"On my way to {site.Name} from {sim.S.Sites[o.SiteId].Name}: {Describe(o.Ships)}, there in {Span(o.Now!.ArriveMs - Now)}." });
+                return;
+            }
         }
 
         // ---- 1. A colony under occupation ----
@@ -356,7 +403,7 @@ public sealed partial class Simulation
             (Site From, Site To, int Score)? best = null;
             foreach (var to in sim.S.Sites.Values)
             {
-                if (IsMine(to) || to.Kind is SiteKind.Berth or SiteKind.Outpost || fleets.Any(f => f.TargetId == to.Id && f is { Mission: Mission.Scout, State: FleetState.Outbound })) continue;
+                if (IsMine(to) || sim.Friendly(me.Id, to.OwnerId) || to.Kind is SiteKind.Berth or SiteKind.Outpost || fleets.Any(f => f.TargetId == to.Id && f is { Mission: Mission.Scout, State: FleetState.Outbound })) continue;
                 var person = to.OwnerId is { } o && !sim.S.Players[o].Rival;
                 if (Photo(to, (to.OwnerId is null ? 48 : person ? 12 : 5) * Hour) is not null) continue;
                 // Every scout rings a person's alarm, so they come one at a time and not at every hour.

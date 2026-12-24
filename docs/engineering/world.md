@@ -29,7 +29,7 @@ Homes alternate between the inner and outer rings, evenly spaced, each beside an
 ## Files
 | Path | What |
 |---|---|
-| `src/Farwake.Sim` | All rules. `Simulation.cs` event loop and dispatch, `Economy.cs`, `Fleets.cs`, `Battle.cs`, `Occupation.cs`, `Victory.cs`, `Alliances.cs`, `Relief.cs`, `Rivals.cs`, `Generation.cs`, `Fixtures.cs`, `View.cs` (who may see what), `balance.v1.json` (every number) |
+| `src/Farwake.Sim` | All rules. `Simulation.cs` event loop and dispatch, `Economy.cs`, `Fleets.cs`, `Battle.cs`, `Occupation.cs`, `Victory.cs`, `Alliances.cs`, `Relief.cs`, `Rivals.cs`, `Bots.cs` (stand-ins for people and the host's test controls), `Generation.cs`, `Fixtures.cs`, `View.cs` (who may see what), `balance.v1.json` (every number) |
 | `src/Farwake.Server` | Accounts, worlds, invitations, persistence, SignalR, static client |
 | `client/src` | Preact and TypeScript. Displays and interpolates; never decides |
 | `tests`, `e2e` | Rules, server over real SQLite, and real browsers against a real server process |

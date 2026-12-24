@@ -33,7 +33,7 @@ test('the coach covers nothing, keeps its button, and the chart is one tab stop'
       const clear = async () => { while (await page.locator('.pane .close').count()) await page.locator('.pane .close').first().click(); };
       await clear();
       await look('chart');
-      for (const name of ['Empire', 'Arrivals', 'Reports', 'Alliance', 'World', 'Guide']) { await page.locator('.rail').getByRole('button', { name: new RegExp(`^${name}`) }).click(); await look(name); }
+      for (const name of ['Empire', 'Arrivals', 'Reports', 'Alliance', 'World', 'Guide', 'Bots']) { await page.locator('.rail').getByRole('button', { name: new RegExp(`^${name}`) }).click(); await look(name); }
       await clear();
       await page.locator('[data-site="M05"]').first().click();
       await look('colony');

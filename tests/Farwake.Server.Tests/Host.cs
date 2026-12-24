@@ -85,7 +85,7 @@ public sealed class Person(HttpClient http)
         using var req = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body, options: SimJson.Options) };
         using var res = await Http.SendAsync(req);
         var text = await res.Content.ReadAsStringAsync();
-        return ((int)res.StatusCode, text.Length == 0 ? default : JsonSerializer.Deserialize<JsonElement>(text));
+        return ((int)res.StatusCode, text.Length == 0 || res.Content.Headers.ContentType?.MediaType?.Contains("json") != true ? default : JsonSerializer.Deserialize<JsonElement>(text));
     }
 
     public async Task<JsonElement> Get(string path) { var (s, b) = await Send(HttpMethod.Get, path); Assert.Equal(200, s); return b; }

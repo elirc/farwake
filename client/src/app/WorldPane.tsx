@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { del, get, post } from '../core/api';
 import { localTime, playerName, span } from '../core/format';
 import { soundOn, toggleSound } from '../core/sound';
-import { drawer, now, order, refresh, rules, select, snapshot, toast, view, worldPath } from '../core/store';
+import { beat, drawer, now, order, refresh, rules, select, snapshot, toast, view, worldPath } from '../core/store';
 import { Pane, SiteLink } from '../ui/bits';
 import { go } from './App';
 
@@ -12,7 +12,7 @@ interface HistoryRow { id: number; atMs: number; kind: string; siteId?: string; 
 export function WorldPane() {
   const v = view.value!, s = snapshot.value!;
   const [history, setHistory] = useState<HistoryRow[]>([]);
-  useEffect(() => { get<HistoryRow[]>(worldPath('/history')).then(setHistory).catch(() => {}); }, [v.version]);
+  useEffect(() => { get<HistoryRow[]>(worldPath('/history')).then(setHistory).catch(() => {}); }, [beat.value]);
   const [ask, setAsk] = useState<string | null>(null); // whose seat to empty, or 'close'
   const remove = async (id: string) => { setAsk(null); try { await del(worldPath(`/members/${id}`)); toast('The seat is empty. Invite somebody to take it over.', 'good'); await refresh(); } catch (e) { toast((e as Error).message, 'bad'); } };
   const close = async () => { try { await post(worldPath('/close')); go('/'); } catch (e) { toast((e as Error).message, 'bad'); } };
@@ -25,8 +25,9 @@ export function WorldPane() {
         {v.restWindows && <Rest />}
         <section class="stack">
           <h3>Captains</h3>
-          {v.players.map((p) => <div class="spread wrap" key={p.id}><button class="link" onClick={() => select(v.sites.find((x) => x.ownerId === p.id)?.id ?? null)}>{p.name}{p.allianceTag ? ` [${p.allianceTag}]` : ''}</button><span class="dim">{p.id === v.me.id ? 'you · ' : p.rival ? 'server-run · ' : p.vacant ? 'empty seat · ' : ''}{p.protected ? 'protected · ' : ''}{p.colonies} {p.colonies === 1 ? 'colony' : 'colonies'}{s.host && !p.rival && !p.vacant && p.id !== v.me.id && <> · <button class="link" onClick={() => setAsk(ask === p.id ? null : p.id)}>Remove<span class="sr"> {p.name}</span></button></>}</span>
-            {ask === p.id && <div class="row wrap"><span>{p.name} loses access. Their colonies, ships, reports and alliance stay with the seat, for whoever you invite next.</span><button class="primary" onClick={() => void remove(p.id)}>Yes, remove {p.name}</button><button onClick={() => setAsk(null)}>Keep</button></div>}</div>)}
+          {s.host && v.sandbox && <div><button onClick={() => { drawer.value = 'bots'; }}>Add and control bots</button></div>}
+          {v.players.map((p) => <div class="spread wrap" key={p.id}><button class="link" onClick={() => select(v.sites.find((x) => x.ownerId === p.id)?.id ?? null)}>{p.name}{p.allianceTag ? ` [${p.allianceTag}]` : ''}</button><span class="dim">{p.id === v.me.id ? 'you · ' : p.rival ? 'server-run · ' : p.bot ? 'bot · ' : p.vacant ? 'empty seat · ' : ''}{p.protected ? 'protected · ' : ''}{p.colonies} {p.colonies === 1 ? 'colony' : 'colonies'}{s.host && !p.rival && !p.vacant && p.id !== s.seat && <> · <button class="link" onClick={() => setAsk(ask === p.id ? null : p.id)}>Remove<span class="sr"> {p.name}</span></button></>}</span>
+            {ask === p.id && <div class="row wrap"><span>{p.bot ? `${p.name} stops playing.` : `${p.name} loses access.`} Their colonies, ships, reports and alliance stay with the seat, for whoever you invite next.</span><button class="primary" onClick={() => void remove(p.id)}>Yes, remove {p.name}</button><button onClick={() => setAsk(null)}>Keep</button></div>}</div>)}
         </section>
         <section class="stack">
           <h3>Sound</h3>
@@ -70,8 +71,7 @@ function Friends() {
   const [data, setData] = useState<Invites | null>(null);
   const [made, setMade] = useState<{ url: string; who: string } | null>(null);
   const load = () => get<Invites>(worldPath('/invites')).then(setData).catch(() => {});
-  const version = view.value!.version; // a friend who joins or leaves changes the world
-  useEffect(() => { void load(); }, [version]);
+  useEffect(() => { void load(); }, [beat.value]); // a friend who joins or leaves changes the world
   const invite = async (seat?: { id: string; name: string }) => {
     try {
       const r = await post<{ path: string }>(worldPath('/invites'), { seatId: seat?.id ?? null, maxUses: 1, hours: 72 });

@@ -178,6 +178,16 @@ Reads: `GET snapshot` (everything this player may see, versioned) · `POST quote
 `GET forecast?from&to&perHop` · `GET relief?sosId` · `GET reports` · `GET history`.
 SignalR `/hub` sends only `{worldId, version}` after commit; clients then fetch their own snapshot. No private data is ever pushed.
 
+### Bots and test controls
+For the host of a sandbox. Everybody else is refused with `host_only`, ordinary worlds with `not_a_sandbox`. Bots are captains with a `Bot` plan: style (balanced, raider, builder, idle), autopilot, social,
+minutes between looks (5 to 1440). They act only through section 14's commands. Unlike rivals (section 10's restraint) they press people as people would.
+`GET bots` · `POST bots {count 1..10, name?, style?, strength, everyMinutes, social, seatId?}` (no style: a mixture) · `POST bots/{id|all}/settings {style?, everyMinutes?, autopilot?, social?}` ·
+`POST bots/{id|all}/orders {action, siteId?, text?}` with action scout, raid, conquest, defend, recall, sos, say, leave, look, or ally (one bot only) ·
+`POST grants {siteId, ships, alloy, propellant}` to a colony of the host or of a bot, at most 500 of each ship, stock up to the depot cap. Sending a bot away is `DELETE members/{id}`, as for a person.
+`?as={botId}` on any read, `quote` or `commands` answers as that bot's seat. The server checks on every request that the caller hosts this sandbox and that the seat is a bot's.
+Given ships count as created (section 17). A world has at most 20 captains. When no berth is left a bot settles at the empty outpost farthest from everybody.
+Restoring a sandbox brings back its people and its bots.
+
 ## 15. Save format
 SQLite through EF Core migrations. `Worlds.StateJson` is the whole `WorldState` with `schema` and `rulesVersion`; `Reports`, `Notices`, `Receipts`
 and `Ledger` are append-only rows. One transaction writes all of them. Each world carries its own copy of the balance it started with.

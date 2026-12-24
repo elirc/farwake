@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceTo, clock, invite, join, launch, pick } from './play';
+import { advanceTo, clock, invite, join, launch, pick, restore } from './play';
 import { person, Server, siteOf, snapshot } from './server';
 
 test('help sent from the planner carries its ships; a removed captain and a closed world lead somewhere', async ({ browser }, info) => {
@@ -9,6 +9,8 @@ test('help sent from the planner carries its ships; a removed captain and a clos
     const ansa = await person(browser, server, 'ansa');
     await ansa.getByRole('button', { name: 'Start Cinder Crossing' }).click();
     await clock(ansa, 'pause');
+    await restore(ansa); // however long the page took to open
+    await expect.poll(async () => (await snapshot(ansa)).view.nowMs).toBe(17_400_000);
     const link = await invite(ansa, 'Brel');
     await expect(ansa.getByText(/^Unused link/)).toHaveCount(1);
     const brel = await person(browser, server, 'brel');

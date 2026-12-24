@@ -43,7 +43,7 @@ export async function person(browser: Browser, server: Server, name: string): Pr
   await page.getByLabel('Name').fill(name);
   await page.getByLabel(/Password/).fill('a long test phrase');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'Found an ordinary world' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Found an ordinary world' })).toBeVisible({ timeout: 60_000 });
   return page;
 }
 

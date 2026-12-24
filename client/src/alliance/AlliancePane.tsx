@@ -85,7 +85,7 @@ function Members({ officer, leader }: { officer: boolean; leader: boolean }) {
           return (
             <li key={m.playerId}>
               <div class="spread">
-                <span><b>{playerName(m.playerId)}</b> <span class="dim">{me ? 'you, ' : ''}{m.role}{v.players.find((p) => p.id === m.playerId)?.vacant ? ', empty seat' : ''}</span>{a.sos.some((s) => s.byId === m.playerId) && <span class="threat"> SOS open</span>}</span>
+                <span><b>{playerName(m.playerId)}</b> <span class="dim">{me ? 'you, ' : ''}{m.role}{v.players.find((p) => p.id === m.playerId)?.vacant ? ', empty seat' : ''}{v.players.find((p) => p.id === m.playerId)?.bot ? ', bot (the host sees what it sees)' : ''}</span>{a.sos.some((s) => s.byId === m.playerId) && <span class="threat"> SOS open</span>}</span>
                 {may && <button class="link" aria-expanded={managing === m.playerId} onClick={() => setManaging(managing === m.playerId ? null : m.playerId)}>Manage</button>}
               </div>
               <p class="dim homes">{homes.map((s) => <SiteLink key={s.id} id={s.id} />)}</p>

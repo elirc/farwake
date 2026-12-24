@@ -19,6 +19,10 @@ export function Harbour() {
     try { go(`/w/${(await post<{ worldId: string }>(url, body)).worldId}`); } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   };
+  const prove = (e: Event) => {
+    e.preventDefault();
+    void start('/api/sandboxes', { fixture: 'proving-ground', callSign: user.value, bots: Number(new FormData(e.currentTarget as HTMLFormElement).get('bots')) });
+  };
   const create = (e: Event) => {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
@@ -55,6 +59,11 @@ export function Harbour() {
             <button disabled={busy} onClick={() => start('/api/sandboxes', { fixture: 'cinder-crossing', callSign: user.value })}>Start Cinder Crossing</button>
             <p class="dim">Or take over an established empire against three rivals, with an empty seat beside you for an ally.</p>
             <button disabled={busy} onClick={() => start('/api/sandboxes', { fixture: 'long-frontier', callSign: user.value })}>Start Long Frontier</button>
+            <form class="stack" onSubmit={prove}>
+              <p class="dim">Or test alone against bots that stand in for players. You can add more, give their orders and play their seats.</p>
+              <label><span>Bots to begin with</span><input name="bots" type="number" min={0} max={10} defaultValue={4} required /></label>
+              <div><button disabled={busy}>Open a proving ground</button></div>
+            </form>
           </section>
           <form class="stack" onSubmit={create}>
             <h2>Found an ordinary world</h2>
@@ -65,7 +74,7 @@ export function Harbour() {
               <label style={{ flex: 1 }}><span>Berths</span><input name="seats" type="number" min={3} max={20} defaultValue={6} /></label>
               <label style={{ flex: 1 }}><span>Server-run rivals</span><input name="rivals" type="number" min={0} max={8} defaultValue={2} /></label>
             </div>
-            <label><span>Your eight rest hours begin at (your local time)</span><select name="rest" defaultValue="23">{Array.from({ length: 24 }, (_, h) => <option value={h}>{String(h).padStart(2, '0')}:00</option>)}</select></label>
+            <label><span>Your eight rest hours begin at (your local time)</span><select name="rest">{Array.from({ length: 24 }, (_, h) => <option value={h} selected={h === 23}>{String(h).padStart(2, '0')}:00</option>)}</select></label>
             <button disabled={busy}>Create world</button>
           </form>
         </div>

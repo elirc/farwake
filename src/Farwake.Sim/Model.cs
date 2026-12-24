@@ -196,6 +196,10 @@ public sealed class Player
     public bool Rival { get; set; }
     /// <summary>A named seat waiting for a person. It holds its colonies but gives no orders.</summary>
     public bool Vacant { get; set; }
+    /// <summary>Present while a bot stands in for a person. See Bots.cs.</summary>
+    public BotPlan? Bot { get; set; }
+    /// <summary>A person has played this seat. What they and their allies knew must not pass to a bot, through which the host can look.</summary>
+    public bool HeldByPerson { get; set; }
     public string HomeId { get; set; } = "";
     public long JoinedMs { get; set; }
     public long ProtectedUntilMs { get; set; }

@@ -59,6 +59,7 @@ builder.Services.AddHostedService(s => s.GetRequiredService<WorldRegistry>());
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.Encoder = SimJson.Options.Encoder;
+    foreach (var c in SimJson.Options.Converters) o.SerializerOptions.Converters.Add(c); // enums by name, never by number
     o.SerializerOptions.UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Skip;
 });
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);

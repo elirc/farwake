@@ -10,7 +10,7 @@ export interface Me {
   pendingRestStartHour?: number; pendingRestFromMs?: number; allianceBarredUntilMs: number; seenMs: number; guideStep: number;
   commandUsed: number; commandCapacity: number; fuelPercent: number; mooringsUsed: number; moorings: number;
 }
-export interface PlayerView { id: string; name: string; colour: number; allianceId?: string; allianceTag?: string; rival: boolean; vacant: boolean; protected: boolean; colonies: number; restStartHour?: number }
+export interface PlayerView { id: string; name: string; colour: number; allianceId?: string; allianceTag?: string; rival: boolean; bot: boolean; vacant: boolean; protected: boolean; colonies: number; restStartHour?: number }
 export interface Fleet {
   id: string; ownerId: string; originId: string; targetId: string; mission: Mission; side: Side; state: FleetState; ships: Counts;
   alloy: number; propellant: number; path: string[]; departMs: number; arriveMs: number; fromPermille: number; sosId?: string;
@@ -49,7 +49,7 @@ export interface View {
   players: PlayerView[]; sites: Site[]; fleets: Fleet[]; threats: Threat[]; alliance?: Alliance;
   allianceInvites: { allianceId: string; name: string; tag: string; byId: string; atMs: number }[]; victory: Victory;
 }
-export interface Snapshot { worldId: string; speed: number; paused: boolean; host: boolean; fixture?: string; serverMs: number; view: View }
+export interface Snapshot { worldId: string; speed: number; paused: boolean; host: boolean; /** The viewer's own seat, even while playing for a bot. */ seat: string; fixture?: string; serverMs: number; view: View }
 
 export interface ShipSpec { alloy: number; propellant: number; minutes: number; strike: number; guard: number; hold: number; fuelPerHop: number; minutesPerHop: number; shipyard: number; moorings: number }
 export interface TraitSpec { label: string; blurb: string }

@@ -19,8 +19,8 @@ Lead: Claude Opus 5.6 (owner's choice: "use 5.6 to lead, fable to review"). Buil
 ## Evidence so far
 | Check | Result |
 |---|---|
-| Rules (`./test.sh sim`): 74 quick tests and four simulations of 21 days | pass |
-| Server (`./test.sh server`): 13 tests over real SQLite, with races, double sends, stale routes, restart, failed commit, planted faults, limits, secrecy | pass |
+| Rules (`./test.sh sim`): 90 quick tests, 16 of them on bots, and four simulations of 21 days | pass |
+| Server (`./test.sh server`): 17 tests, 4 of them on bots, over real SQLite, with races, double sends, stale routes, restart, failed commit, planted faults, limits, secrecy | pass |
 | Gate 1: two browsers, one world, hard kill and restart | pass |
 | Gate 2: production, scouting, order across a ring turn, raid with replayed arithmetic, expansion, convoy | pass |
 | Gate 3: same orders twice, an ally the only difference, hard kill mid-occupation, one transfer, stale tab refused, launch from the captured colony | pass |
@@ -28,6 +28,8 @@ Lead: Claude Opus 5.6 (owner's choice: "use 5.6 to lead, fable to review"). Buil
 | Guided session by following the coach, desktop and phone | pass, about five real minutes of play |
 | Layout: coach covers nothing at four sizes, chart is one tab stop | pass |
 | Host controls and help from the planner: ships come along, removed captain and closed world lead back to the list | pass |
+| Bots: spawn, bulk orders, a raid on me, playing a seat through a reload, alliance, gifts, sending away, phone width | pass |
+| 20 captains, 19 of them veteran bots looking every 5 minutes, debug build | about 7 s of work for 6 hours of play, which last 24 s at the highest speed |
 | Backup, kill, restore as the README says | done by hand, works |
 | Clean clone, started as the README says | up in 32 s; first order at 16 s, scout report after 5 min 17 s of real time |
 | Final Fable critique of the clean install | no blocker; three important findings fixed (docs/engineering/reviews.md) |
