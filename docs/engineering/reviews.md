@@ -81,3 +81,18 @@ Not reached by any reviewer: victory in a browser, rest windows and protection i
 | The target list could show another place than the orders went to; "Take a turn now" could count wrong; an order retried across a change of seat; refusals reloaded the world | Fixed |
 
 Found by the lead's tests: the server refused bot settings sent by name; list boxes ignored their preselected choice, which also made new captains' rest hours start at 00:00 instead of 23:00 unless they chose.
+
+## World numbers and what bots build (Claude Fable 5.2, reading only)
+No fault found in the re-timing of queues, permissions, restoring or old saves.
+
+| Objection | Decision |
+|---|---|
+| "Anchors: never" made a bot save for an anchor it would never build, and "Depot: never" made it wait for a building its depot could never pay for | Fixed. Tests put a bot in exactly these positions; they fail without the fixes |
+| Without interceptors to order, a bot with a thin garrison might not build the anchor it grows by | Fixed. The test for it also passes without the fix, so the effect was small at most |
+| Progress lines of buildings ignored construction speed | Fixed. The server says how fast a colony builds |
+| "Little" did nothing for scouts, haulers and anchors | Fixed for scouts and anchors. Not offered for haulers, which bots never build unasked |
+| A ship's own cost is changed again by "All costs" | Kept, so that every percentage works the same way. The form and the summary say so |
+| Fuel for a gigantic fleet could overflow; a bot's queue kept its speed after its seat was emptied; some planning constants ignored changed numbers | Fixed |
+
+Found by the lead: with everything at its maximum, 19 bots need 31 s of work for six hours of play (debug build). At 3600 times normal speed the debt would have grown without end, and the host's own
+Pause would have waited behind it. A sandbox that cannot keep up now runs slower and says so.

@@ -17,8 +17,9 @@ public sealed record CommandBody(string? CommandId, string? Type, JsonElement Pa
 public sealed record ClockBody(string? Action, int? Speed, long? Ms);
 
 public sealed record SpawnBots(int Count, string? Name, BotStyle? Style, BotStrength Strength, int EveryMinutes, bool Social, string? SeatId);
-public sealed record BotSettings(BotStyle? Style, int? EveryMinutes, bool? Autopilot, bool? Social);
-public sealed record BotOrder(string? Action, string? SiteId, string? Text);
+public sealed record BotSettings(BotStyle? Style, int? EveryMinutes, bool? Autopilot, bool? Social, int? BuildSpeed, Dictionary<string, Wish>? Wishes);
+public sealed record BotOrder(string? Action, string? SiteId, string? Text, int? Count);
+public sealed record LevelsBody(string? SiteId, Dictionary<string, int>? Levels);
 public sealed record GrantBody(string? SiteId, Dictionary<string, int>? Ships, int Alloy, int Propellant);
 
 public static partial class WorldsApi
@@ -130,9 +131,10 @@ public static partial class WorldsApi
         {
             http.Response.Headers.CacheControl = "no-store";
             var me = http.User.UserId();
-            return await w.Get(id).Read((s, row) => Results.Text(JsonSerializer.Serialize(new
+            var at = w.Get(id);
+            return await at.Read((s, row) => Results.Text(JsonSerializer.Serialize(new
             {
-                worldId = id, speed = row.Speed, paused = row.Paused, host = row.HostUserId == me, seat = SeatOf(http), fixture = row.Fixture,
+                worldId = id, speed = row.Speed, paused = row.Paused, behind = at.Behind, host = row.HostUserId == me, seat = SeatOf(http), fixture = row.Fixture,
                 serverMs = clock.GetUtcNow().ToUnixTimeMilliseconds(), view = s.ViewFor(PlayerOf(http)),
             }, SimJson.Options), "application/json"), ct);
         });
@@ -320,7 +322,7 @@ public static partial class WorldsApi
             await RequireSandboxHost(db, id, http);
             await w.Get(id).Change((sim, _, _) =>
             {
-                foreach (var b in botId == "all" ? sim.Bots().Select(x => x.Id) : [botId]) sim.SetBot(b, c.Style, c.EveryMinutes, c.Autopilot, c.Social);
+                foreach (var b in botId == "all" ? sim.Bots().Select(x => x.Id) : [botId]) sim.SetBot(b, c.Style, c.EveryMinutes, c.Autopilot, c.Social, c.BuildSpeed, c.Wishes);
                 return Task.FromResult(true);
             }, ct);
             return Json(new { ok = true });
@@ -330,7 +332,27 @@ public static partial class WorldsApi
         {
             await RequireSandboxHost(db, id, http);
             return Json(new { message = await w.Get(id).Change((sim, _, _) => Task.FromResult(c.Action == "ally" ? sim.AllyBot(SeatOf(http), botId)
-                : botId == "all" ? sim.DirectAllBots(c.Action, c.SiteId, c.Text) : sim.DirectBot(botId, c.Action, c.SiteId, c.Text)), ct) });
+                : botId == "all" ? sim.DirectAllBots(c.Action, c.SiteId, c.Text) : sim.DirectBot(botId, c.Action, c.SiteId, c.Text, c.Count ?? 1)), ct) });
+        }).RequireRateLimiting("command");
+
+        world.MapPost("/levels", async (string id, LevelsBody c, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireSandboxHost(db, id, http);
+            return Json(new { message = await w.Get(id).Change((sim, _, _) => Task.FromResult(sim.SetLevels(SeatOf(http), c.SiteId, c.Levels)), ct) });
+        }).RequireRateLimiting("command");
+
+        // The numbers this world began with, for showing what is normal beside what is set. What is set is in everybody's snapshot.
+        world.MapGet("/tuning", async (string id, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireSandboxHost(db, id, http);
+            return Json(await w.Get(id).Read((s, _) => s.S.BaseBalance ?? s.S.Balance, ct));
+        });
+
+        world.MapPost("/tuning", async (string id, Tuning c, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>
+        {
+            await RequireSandboxHost(db, id, http);
+            await w.Get(id).Change((sim, _, _) => { sim.Tune(c); return Task.FromResult(true); }, ct);
+            return Json(new { ok = true });
         }).RequireRateLimiting("command");
 
         world.MapPost("/grants", async (string id, GrantBody c, HttpContext http, Db db, WorldRegistry w, CancellationToken ct) =>

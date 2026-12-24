@@ -1,16 +1,18 @@
 import { effect, signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { del, get, post } from '../core/api';
-import { localTime, playerName, shipNames, ships, siteName, span } from '../core/format';
-import { acting, beat, chair, drawer, now, players, refresh, selected, sites, sitIn, toast, view, worldPath } from '../core/store';
+import { localTime, playerName, shipNames, ships, siteName, span, structureNames } from '../core/format';
+import { acting, beat, chair, drawer, now, players, refresh, rules, selected, sites, sitIn, toast, view, worldPath } from '../core/store';
 import type { Counts } from '../core/types';
 import { useStrip } from '../guide/Guide';
 import { Pane, SiteLink } from '../ui/bits';
+import '../app/numbers.css';
 import './bots.css';
 
+type Wish = 'off' | 'low' | 'normal' | 'high';
 type Style = 'balanced' | 'raider' | 'builder' | 'idle';
 interface Bot {
-  id: string; name: string; homeId: string; style: Style; autopilot: boolean; social: boolean; everyMinutes: number; allianceTag?: string; invited: boolean;
+  id: string; name: string; homeId: string; style: Style; buildSpeed: number; wishes: Record<string, Wish>; autopilot: boolean; social: boolean; everyMinutes: number; allianceTag?: string; invited: boolean;
   colonies: number; ships: Counts; fleetsOut: number; occupying: number; nextLookMs?: number; recent: { atMs: number; text: string }[];
 }
 interface Bots { bots: Bot[]; max: number; captains: number; vacant: { id: string; name: string }[] }
@@ -35,6 +37,7 @@ export function BotsPane() {
     catch (e) { toast((e as Error).message, 'bad'); return false; } finally { setBusy(false); }
   };
   const command = (id: string, action: string, text?: string) => run(() => post(worldPath(`/bots/${id}/orders`), { action, siteId: aim, text }));
+  const build = (id: string, body: unknown) => run(() => post(worldPath(`/bots/${id}/orders`), body));
   const change = (id: string, body: unknown) => run(() => post(worldPath(`/bots/${id}/settings`), body));
   const target = <Target aim={aim} setAim={setAim} />;
   return (
@@ -57,8 +60,9 @@ export function BotsPane() {
                 {data.bots.some((b) => b.autopilot) && <button onClick={() => void change('all', { autopilot: false })}>Autopilots off</button>}
                 {data.bots.some((b) => !b.autopilot) && <button onClick={() => void change('all', { autopilot: true })}>Autopilots on</button>}
               </div>
+              <Building busy={busy} bots={data.bots} change={(body) => void change('all', body)} />
             </fieldset>
-            {data.bots.map((b) => <BotCard key={b.id} b={b} aim={aim} busy={busy} run={run} command={command} change={change} />)}
+            {data.bots.map((b) => <BotCard key={b.id} b={b} aim={aim} busy={busy} run={run} command={command} change={change} build={build} />)}
           </section>
         )}
         {data && <Grant busy={busy} run={run} aim={aim} />}
@@ -116,7 +120,7 @@ function Target({ aim, setAim }: { aim: string; setAim: (id: string) => void }) 
   );
 }
 
-function BotCard({ b, aim, busy, run, command, change }: { b: Bot; aim: string; busy: boolean; run: Run; command: (id: string, action: string, text?: string) => Promise<boolean>; change: (id: string, body: unknown) => Promise<boolean> }) {
+function BotCard({ b, aim, busy, run, command, change, build }: { build: (id: string, body: unknown) => Promise<boolean>; b: Bot; aim: string; busy: boolean; run: Run; command: (id: string, action: string, text?: string) => Promise<boolean>; change: (id: string, body: unknown) => Promise<boolean> }) {
   const v = view.value!, [sure, setSure] = useState(false), playing = acting.value === b.id;
   const status = b.style === 'idle' && b.autopilot ? 'idle' : !b.autopilot ? 'autopilot off' : b.nextLookMs ? `looks in ${b.nextLookMs > now.value ? span(b.nextLookMs - now.value) : 'a moment'}` : 'autopilot on';
   const play = async () => { if (await change(b.id, { autopilot: false })) await sitIn(b.id); };
@@ -134,6 +138,7 @@ function BotCard({ b, aim, busy, run, command, change }: { b: Bot; aim: string; 
           <label><span>Plays like</span><select value={b.style} onChange={(e) => void change(b.id, { style: e.currentTarget.value })}>{styles.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           <label><span>Looks at the game</span><select value={String(b.everyMinutes)} onChange={(e) => void change(b.id, { everyMinutes: Number(e.currentTarget.value) })}>{habits.map(([k, l]) => <option key={k} value={k}>{l}</option>)}{!habits.some(([k]) => k === b.everyMinutes) && <option value={b.everyMinutes}>Every {b.everyMinutes} minutes</option>}</select></label>
         </div>
+        <Building busy={busy} bots={[b]} change={(body) => void change(b.id, body)} order={(body) => void build(b.id, body)} />
         <p class="dim">Send to {siteName(aim)}:</p>
         <div class="row wrap">
           {orders.map(([k, label]) => <button key={k} onClick={() => void command(b.id, k)}>{label}</button>)}
@@ -153,6 +158,46 @@ function BotCard({ b, aim, busy, run, command, change }: { b: Bot; aim: string; 
   );
 }
 
+const wishes: [Wish, string][] = [['high', 'A lot'], ['normal', 'As it thinks best'], ['low', 'Little'], ['off', 'Never']];
+
+/** How fast one bot or all of them build, what they prefer, and for one bot what to build now. */
+function Building({ bots, busy, change, order }: { busy: boolean; bots: Bot[]; change: (body: unknown) => void; order?: (body: unknown) => void }) {
+  const same = <T,>(of: (b: Bot) => T) => (bots.every((b) => of(b) === of(bots[0])) ? of(bots[0]) : undefined);
+  const speed = same((b) => b.buildSpeed), homes = view.value!.sites.filter((s) => s.ownerId === bots[0].id);
+  const things: [string, string][] = [...Object.entries(structureNames), ...Object.entries(shipNames).map(([k, [, many]]): [string, string] => [k, many[0].toUpperCase() + many.slice(1)])];
+  return (
+    <details class="building">
+      <summary>{order ? 'Building' : 'Building, for every bot'}{speed === undefined ? ', mixed speeds' : speed !== 100 && `, ${speed}% speed`}</summary>
+      <div class="stack">
+        <form class="row exact" key={String(speed)} onSubmit={(e) => { e.preventDefault(); change({ buildSpeed: Number(new FormData(e.currentTarget).get('speed')) }); }}>
+          <label><span>Build speed, % of a person's (10 to 10000)</span><input name="speed" type="number" min={10} max={10000} required defaultValue={speed ?? ''} /></label><button disabled={busy}>Set</button>
+        </form>
+        <p class="dim">What the autopilot builds</p>
+        <div class="grid">
+          {things.map(([k, label]) => { const w = same((b) => b.wishes[k] ?? 'normal'); return (
+            <label key={k}><span>{label}</span><select name={`wish-${k}`} value={w ?? ''} onChange={(e) => change({ wishes: { [k]: e.currentTarget.value } })}>{!w && <option value="" disabled>Mixed</option>}{wishes.filter(([x]) => x !== 'low' || k !== 'hauler').map(([x, l]) => <option key={x} value={x}>{l}</option>)}</select></label>
+          ); })}
+        </div>
+        {order && homes.length > 0 && (
+          <form class="stack" onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget), what = String(f.get('what')), ship = what in shipNames;
+            order({ action: ship ? 'ships' : 'build', siteId: f.get('at'), text: what, count: ship ? Number(f.get('count')) : 1 });
+          }}>
+            <p class="dim">Order now, at its normal cost</p>
+            <div class="grid">
+              <label><span>What</span><select name="what">{things.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+              <label><span>How many ships</span><input name="count" type="number" min={1} max={50} required defaultValue={1} /></label>
+              <label><span>Where</span><select name="at">{homes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+              <button disabled={busy}>Order it</button>
+            </div>
+          </form>
+        )}
+      </div>
+    </details>
+  );
+}
+
 /** Ships and stock out of nowhere, for setting up a situation. Logged in the world's ledger. */
 function Grant({ busy, run, aim }: { busy: boolean; run: Run; aim: string }) {
   const v = view.value!, open = v.sites.filter((s) => s.ownerId && (s.ownerId === v.me.id || players.value.get(s.ownerId)?.bot));
@@ -163,7 +208,12 @@ function Grant({ busy, run, aim }: { busy: boolean; run: Run; aim: string }) {
     const f = new FormData(e.currentTarget as HTMLFormElement), n = (k: string) => Number(f.get(k)) || 0;
     void run(() => post(worldPath('/grants'), { siteId: to, ships: Object.fromEntries(Object.keys(shipNames).map((k) => [k, n(k)]).filter(([, x]) => x)), alloy: n('alloy'), propellant: n('propellant') }));
   };
-  return (
+  const level = (e: Event) => {
+    e.preventDefault();
+    const form = e.currentTarget as HTMLFormElement, f = new FormData(form);
+    void run(() => post(worldPath('/levels'), { siteId: to, levels: Object.fromEntries([...f].filter(([, x]) => x !== '').map(([k, x]) => [k, Number(x)])) })).then((ok) => { if (ok) form.reset(); });
+  };
+  return (<>
     <form class="stack" onSubmit={give}>
       <h3>Give ships and stock</h3>
       <label><span>To</span><select name="grant-to" value={to} onChange={(e) => setTo(e.currentTarget.value)}>{open.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.id}), {playerName(s.ownerId)}</option>)}</select></label>
@@ -174,6 +224,13 @@ function Grant({ busy, run, aim }: { busy: boolean; run: Run; aim: string }) {
       </div>
       <div><button disabled={busy}>Give</button></div>
     </form>
+    <form class="stack" onSubmit={level}>
+      <h3>Set structure levels</h3>
+      <p class="dim">At {siteName(to)}, chosen above. Leave a box empty to keep its level.</p>
+      <div class="trio">{Object.entries(structureNames).map(([k, label]) => <label key={k}><span>{label}</span><input name={k} type="number" min={1} max={rules.value!.maxLevel} /></label>)}</div>
+      <div><button disabled={busy}>Set levels</button></div>
+    </form>
+  </>
   );
 }
 

@@ -15,6 +15,7 @@ Open **http://localhost:5280**, create an account (any name, any password of 10 
 
 An **ordinary world** runs in real time, day and night, also while every browser is closed. If the host computer is off, the world catches up in order when it returns. Sieges and arrivals
 happen on time all the same, so choose rest hours that cover a nightly shutdown, or close the world for a longer break.
+A sandbox left alone for long does not work through all of the lost time.
 Ordinary worlds have no time controls. Sandboxes do: World panel, *Sandbox time*. Every sandbox is separate, and starting one never touches another world.
 
 ## Test alone, with bots
@@ -25,6 +26,14 @@ alliances, and answer calls for help. They act only through the orders a person 
 - order one bot or all of them to scout, raid, conquer or defend the place you picked on the chart, call for help, chat, or take a turn at once;
 - switch a bot's autopilot off, or **play its seat** yourself: you then see and command only what that captain can;
 - give ships and stock to yourself or to a bot, and send a bot away. A friend or another bot can take the empty seat.
+
+- set how fast bots build, for one or for all, and what they build: for each structure and ship *a lot*, *as it thinks best*, *little* or *never*. You can also order a building or ships from one bot now;
+- set structure levels at your own or a bot's colony.
+
+In the same sandbox, **World** holds the speed (listed steps, or any whole number from 1 to 3600) and **World numbers**: production, storage, costs, construction, shipbuilding and travel speed, siege time,
+hours to victory, colonies to command, moorings, and the strike, guard, hold, cost, building time and flight of each ship. Changes apply to everybody there at once and show in the World panel.
+Queues speed up or slow down; fleets already flying and sieges already begun keep their times. *Back to normal* undoes it all. If you lower storage, stock above the new limit is lost.
+If so much happens that your computer cannot keep up, the sandbox runs slower than asked and says so. How often the rings turn cannot be changed. Restoring the opening position keeps your numbers and your bots.
 
 None of this exists in an ordinary world. If you invite friends into a sandbox, they see which captains are bots. You can never play for a friend, give to one or see their secrets, but a bot
 they take into their alliance shows you what it is shown. A bot put into a friend's old seat starts without that friend's alliance, reports and photographs.

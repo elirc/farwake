@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,7 +13,7 @@ namespace Farwake.Server.Worlds;
 /// The single writer for one world. Every read and write takes the gate, settles due events, does its work and commits once.
 /// If a commit fails the in-memory state is thrown away and reloaded, so memory can never run ahead of the disk.
 /// </summary>
-public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<WorldHub> hub, TimeProvider clock, ILogger logger, Action wake)
+public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<WorldHub> hub, TimeProvider clock, ILogger logger, Action wake, TimeSpan patience)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private Simulation? _sim;
@@ -96,6 +97,29 @@ public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<
     /// <summary>Replaces the state wholesale. Sandboxes only.</summary>
     public void Replace(WorldState state) => _sim = new Simulation(state);
 
+    private long? _gaveWayMs;
+    /// <summary>True while this computer cannot run the sandbox at the speed asked of it.</summary>
+    public bool Behind => !_row.Paused && WallMs - _gaveWayMs < 15_000;
+
+    /// <summary>
+    /// An ordinary world always catches up in full. A sandbox may be asked for more play a second than this computer can work out; the debt would grow with every
+    /// settling, and its host could never pause it. So after <c>patience</c> its clock gives way instead. A moment the host skipped to is always reached.
+    /// </summary>
+    private int Advance(IReadOnlySet<string>? aside)
+    {
+        if (!_row.Sandbox) return _sim!.AdvanceTo(WorldNow, aside);
+        var watch = Stopwatch.StartNew();
+        var ran = _row.BaseWorldMs > _sim!.S.NowMs ? _sim.AdvanceTo(_row.BaseWorldMs, aside) : 0;
+        watch.Restart();
+        var target = WorldNow;
+        while (_sim.NextDueMs is { } due && due <= target)
+        {
+            if (ran > 0 && watch.Elapsed >= patience) { SetClock(_row, _sim.S.NowMs); _gaveWayMs = WallMs; return ran; }
+            ran += _sim.AdvanceTo(Math.Max(due, _sim.S.NowMs), aside);
+        }
+        return ran + _sim.AdvanceTo(target, aside);
+    }
+
     private async Task Settle(CancellationToken ct)
     {
         HashSet<string>? aside = null;
@@ -104,7 +128,7 @@ public sealed class WorldHost(string id, IDbContextFactory<Db> dbs, IHubContext<
             if (_sim is null) await Load(ct);
             try
             {
-                if (_sim!.AdvanceTo(WorldNow, aside) > 0) await Commit(_ => { }, ct);
+                if (Advance(aside) > 0) await Commit(_ => { }, ct);
                 else PlanWake();
                 return;
             }

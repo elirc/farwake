@@ -5,6 +5,7 @@ import { soundOn, toggleSound } from '../core/sound';
 import { beat, drawer, now, order, refresh, rules, select, snapshot, toast, view, worldPath } from '../core/store';
 import { Pane, SiteLink } from '../ui/bits';
 import { go } from './App';
+import { WorldNumbers } from './WorldNumbers';
 
 interface Invites { free: number; vacant: { id: string; name: string }[]; invites: { id: string; seatId?: string; expiresUtc: string; revokedUtc?: string; maxUses: number; uses: number }[] }
 interface HistoryRow { id: number; atMs: number; kind: string; siteId?: string; text: string }
@@ -22,6 +23,7 @@ export function WorldPane() {
         <Relays />
         {s.host && <Friends />}
         {s.host && v.sandbox && <SandboxClock />}
+        {v.sandbox && <WorldNumbers />}
         {v.restWindows && <Rest />}
         <section class="stack">
           <h3>Captains</h3>
@@ -105,9 +107,13 @@ function SandboxClock() {
         <button onClick={() => act({ action: 'skip', ms: 3_600_000 })}>Skip an hour</button>
         <button onClick={() => act({ action: s.paused ? 'resume' : 'pause' })}>{s.paused ? 'Resume' : 'Pause'}</button>
       </div>
-      <label><span>Speed</span><select value={String(s.speed)} onChange={(e) => act({ action: 'speed', speed: Number(e.currentTarget.value) })}>{[1, 10, 60, 240, 900].map((x) => <option value={x}>{x === 1 ? 'Real time' : `${x} times faster`}</option>)}</select></label>
+      <label><span>Speed</span><select value={String(s.speed)} onChange={(e) => act({ action: 'speed', speed: Number(e.currentTarget.value) })}>{[...new Set([1, 10, 60, 240, 900, s.speed])].sort((a, b) => a - b).map((x) => <option value={x}>{x === 1 ? 'Real time' : `${x} times faster`}</option>)}</select></label>
+      <form class="row exact" key={s.speed} onSubmit={(e) => { e.preventDefault(); void act({ action: 'speed', speed: Number(new FormData(e.currentTarget).get('exact')) }); }}>
+        <label><span>Or exactly this many times faster (1 to 3600)</span><input name="exact" type="number" min={1} max={3600} required defaultValue={s.speed} /></label><button>Set speed</button>
+      </form>
+      {s.behind && <p class="threat" role="status">There is more going on than this computer can work out at {s.speed} times normal speed. Time runs as fast as it can.</p>}
       {s.fixture && (sure
-        ? <div class="row wrap"><span>Everyone in this sandbox returns to the opening position.</span><button class="primary" onClick={() => { setSure(false); void act({ action: 'restore' }); }}>Restore it</button><button onClick={() => setSure(false)}>Keep playing</button></div>
+        ? <div class="row wrap"><span>Everyone in this sandbox returns to the opening position. World numbers and bots stay as you set them.</span><button class="primary" onClick={() => { setSure(false); void act({ action: 'restore' }); }}>Restore it</button><button onClick={() => setSure(false)}>Keep playing</button></div>
         : <button onClick={() => setSure(true)}>Restore the opening position</button>)}
     </section>
   );

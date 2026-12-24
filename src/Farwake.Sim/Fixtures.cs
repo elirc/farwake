@@ -159,7 +159,10 @@ public sealed partial class Simulation
     public void VacateSeat(string playerId)
     {
         if (!S.Players.TryGetValue(playerId, out var p) || p.Rival || p.Vacant) throw new RuleException("no_such_captain", "Nobody is in that seat.");
-        (p.HeldByPerson, p.Vacant, p.Bot) = (p.HeldByPerson || p.Bot is null, true, null);
+        p.HeldByPerson |= p.Bot is null;
+        p.Vacant = true;
+        if (p.Bot is { BuildSpeed: not 100 }) Retime(ColoniesOf(p.Id).ToList(), () => p.Bot = null); // whoever comes next builds like everybody else
+        else p.Bot = null;
         Log("vacated", $"{p.Name}'s seat is empty.", p.Id);
         S.Version++;
     }

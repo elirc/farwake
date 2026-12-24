@@ -111,7 +111,12 @@ public sealed partial class Simulation
         {
             Relieve();
             Defend();
-            foreach (var site in open) { Build(site); Arm(site); }
+            foreach (var site in open)
+            {
+                Build(site);
+                // Once is enough for a yard that works at everybody's pace. A faster one is given work until the next look.
+                for (var n = -1; site.Colony!.Yard.Count > n && (n < 0 || Depth > 2);) { n = site.Colony.Yard.Count; Arm(site); }
+            }
             if (arsenal is null) return;
             Scout();
             Expand();
@@ -122,6 +127,8 @@ public sealed partial class Simulation
         // ---- What it can see ----
 
         private long Now => sim.Now;
+        /// <summary>A warfleet's time for one hop.</summary>
+        private long HopMs => Math.Max(b.Ships[Ship.Raider].MinutesPerHop, b.Ships[Ship.Interceptor].MinutesPerHop) * Minute;
         private bool IsMine(Site s) => s.OwnerId == me.Id;
         private Intel? Photo(Site s, long maxAge) => me.Intel.TryGetValue(s.Id, out var i) && Now - i.AtMs <= maxAge && i.OwnerId == s.OwnerId ? i : null;
 
@@ -261,7 +268,7 @@ public sealed partial class Simulation
                 var launched = false;
                 foreach (var from in open.OrderBy(s => Hops(s, site)).ThenBy(s => s.Id, StringComparer.Ordinal))
                 {
-                    if (Now + Hops(from, site) * 10 * Minute > deadline) break;
+                    if (Now + Hops(from, site) * HopMs > deadline) break;
                     int raiders = Have(from, Ship.Raider), interceptors = Have(from, Ship.Interceptor);
                     // Raiders first; interceptors only as far as they are needed to win clearly.
                     int sr = b.Ships[Ship.Raider].Strike, si = b.Ships[Ship.Interceptor].Strike;
@@ -293,7 +300,7 @@ public sealed partial class Simulation
                 if (!holding && GuardOf(site) >= GuardGoal(site) * 3) continue;
                 foreach (var from in open.Where(s => s != site && Have(s, Ship.Interceptor) >= 6).OrderBy(s => Hops(s, site)).ThenBy(s => s.Id, StringComparer.Ordinal))
                 {
-                    if (Now + Hops(from, site) * 10 * Minute > t.ArriveMs) break;
+                    if (Now + Hops(from, site) * HopMs > t.ArriveMs) break;
                     if (Launch(from, site, Mission.Reinforce, Fleet(0, Have(from, Ship.Interceptor) / 2), holding ? Side.Occupier : Side.Owner)) return;
                 }
             }
@@ -306,7 +313,7 @@ public sealed partial class Simulation
         private void Build(Site site)
         {
             var c = site.Colony!;
-            for (var n = c.Builds.Count; n < 2; n++)
+            for (var n = c.Builds.Count; n < Depth; n++)
             {
                 if (NextStructure(site) is not { } k) return;
                 var cost = b.StructureCost(k, Planned(site, k));
@@ -315,17 +322,31 @@ public sealed partial class Simulation
             }
         }
 
+        /// <summary>A bot that finishes things many times faster than people needs longer queues, or it would wait for its own next look.</summary>
+        private int Depth => me.Bot is { BuildSpeed: > 100 } || b.BuildSpeedPercent > 100 || b.YardSpeedPercent > 100 ? b.MaxQueue : 2;
+        private Wish WishFor(string k) => me.Bot is { } bot && bot.Wishes.TryGetValue(k, out var w) ? w : Wish.Normal;
+
         private static int Planned(Site s, string k) => s.Colony!.Level(k) + s.Colony.Builds.Count(x => x.Structure == k);
+
+        private bool MayRaiseDepot(Site site) => Planned(site, Structure.Depot) < b.MaxLevel && WishFor(Structure.Depot) != Wish.Off;
+        /// <summary>What costs more than the depot holds is only worth wanting while the depot can still be raised for it.</summary>
+        private bool Fits(Site site, string k)
+        {
+            if (MayRaiseDepot(site) || Planned(site, k) >= b.MaxLevel) return true;
+            var cost = b.StructureCost(k, Planned(site, k));
+            return Math.Max(cost.Alloy, cost.Propellant) <= sim.Cap(site);
+        }
 
         private string? NextStructure(Site site)
         {
             var home = site == arsenal;
-            if (Planned(site, Structure.Mine) >= 2 && Planned(site, Structure.Shipyard) < 2) return Structure.Shipyard;
+            if (Planned(site, Structure.Mine) >= 2 && Planned(site, Structure.Shipyard) < 2 && WishFor(Structure.Shipyard) != Wish.Off) return Structure.Shipyard;
             var best = (Key: (string?)null, Score: int.MaxValue);
             foreach (var k in Structure.All)
             {
                 var level = Planned(site, k);
-                if (level >= b.MaxLevel || (k == Structure.Spire && site != spireSite)) continue; // a spire is raised for the room it gives, not for its own sake
+                var wish = WishFor(k);
+                if (level >= b.MaxLevel || wish == Wish.Off || !Fits(site, k) || (k == Structure.Spire && site != spireSite && wish != Wish.High)) continue; // a spire is raised for the room it gives, not for its own sake
                 var weight = k switch
                 {
                     Structure.Mine => 10,
@@ -335,25 +356,26 @@ public sealed partial class Simulation
                     Structure.Spire => 5,
                     _ => 20,
                 };
+                weight = wish switch { Wish.High => weight, Wish.Low => weight * 9, _ => weight * 3 };
                 if (level * weight < best.Score) best = (k, level * weight);
             }
             // With all else finished a spire is still worth its stronger guard.
-            if (best.Key is null && Planned(site, Structure.Spire) < b.MaxLevel) best.Key = Structure.Spire;
+            if (best.Key is null && Planned(site, Structure.Spire) < b.MaxLevel && WishFor(Structure.Spire) != Wish.Off && Fits(site, Structure.Spire)) best.Key = Structure.Spire;
             if (best.Key is not { } key) return null;
             var (a, p) = Stock(site);
             var cap = sim.Cap(site);
             // Fuel runs dry long before ore does in a large realm.
-            if (p < cap / 10 && a > cap / 2 && Planned(site, Structure.Refinery) < b.MaxLevel) key = Structure.Refinery;
+            if (p < cap / 10 && a > cap / 2 && Planned(site, Structure.Refinery) < b.MaxLevel && WishFor(Structure.Refinery) != Wish.Off && Fits(site, Structure.Refinery)) key = Structure.Refinery;
             var cost = b.StructureCost(key, Planned(site, key));
             var tight = Math.Max(cost.Alloy, cost.Propellant) > cap || a >= cap * 9 / 10 || p >= cap * 9 / 10;
-            return tight && Planned(site, Structure.Depot) < b.MaxLevel ? Structure.Depot : key;
+            return tight && MayRaiseDepot(site) ? Structure.Depot : key;
         }
 
         /// <summary>Colonies arm first in some six-hour spells and build first in others. Whatever is over goes to the yard either way.</summary>
         private void Arm(Site site)
         {
             var c = site.Colony!;
-            if (c.Yard.Count >= 2) return;
+            if (c.Yard.Count >= Depth) return;
             var (alloy, propellant) = Stock(site);
             var cap = sim.Cap(site);
             var missing = GuardGoal(site) - GuardOf(site) - Queued(site, Ship.Interceptor) * b.Ships[Ship.Interceptor].Guard;
@@ -367,25 +389,43 @@ public sealed partial class Simulation
             propellant -= fuel;
             if (site == arsenal)
             {
-                if (Everywhere(Ship.Scout) < Math.Min(6, 2 + mine.Count / 3) && Yard(site, Ship.Scout, 1, ref alloy, ref propellant)) return;
-                if (!CommandFull && missing <= 0 && Everywhere(Ship.Anchor) - fleets.Count(f => f.State == FleetState.Occupying) < (mine.Count >= 5 ? 2 : 1))
+                if (Everywhere(Ship.Scout) < (WishFor(Ship.Scout) == Wish.Low ? 1 : Math.Min(6, 2 + mine.Count / 3)) && Yard(site, Ship.Scout, 1, ref alloy, ref propellant)) return;
+                // Without interceptors to order, a thin garrison is meant, and must not keep a bot from growing.
+                if (!CommandFull && WishFor(Ship.Anchor) != Wish.Off && (missing <= 0 || WishFor(Ship.Interceptor) < Wish.Normal) && Everywhere(Ship.Anchor) - fleets.Count(f => f.State == FleetState.Occupying) < (mine.Count >= 5 ? 2 : 1))
                 {
                     var spec = b.Ships[Ship.Anchor];
                     if (c.Level(Structure.Shipyard) >= spec.Shipyard && cap >= spec.Alloy)
                     {
                         propellant += fuel;
-                        if (!Yard(site, Ship.Anchor, 1, ref alloy, ref propellant) && alloy < cap * 8 / 10) return; // save up
+                        if (!Yard(site, Ship.Anchor, 1, ref alloy, ref propellant) && alloy < cap * 8 / 10 && WishFor(Ship.Anchor) != Wish.Low) return; // save up
                     }
                 }
             }
-            if (missing > 0 || danger) { Yard(site, Ship.Interceptor, Math.Clamp((missing + 11) / 12, 2, 12), ref alloy, ref propellant); return; }
+            if ((danger && WishFor(Ship.Interceptor) != Wish.Off) || (missing > 0 && WishFor(Ship.Interceptor) > Wish.Low)) { Yard(site, Ship.Interceptor, Math.Clamp((missing + b.Ships[Ship.Interceptor].Guard - 1) / b.Ships[Ship.Interceptor].Guard, 2, 12), ref alloy, ref propellant); return; }
             if (site != arsenal && alloy < cap / 3) return;
-            var raiders = Roll("hull" + site.Id, 100, Hour) < habit.RaiderShare;
-            Yard(site, raiders ? Ship.Raider : Ship.Interceptor, 12, ref alloy, ref propellant);
+            if (Hull(site) is { } hull) Yard(site, hull, hull == Ship.Anchor ? 1 : 12, ref alloy, ref propellant);
+        }
+
+        /// <summary>The next ship for the fleet at large: raiders and interceptors as the captain likes them, unless a host wished for something else.</summary>
+        private string? Hull(Site site)
+        {
+            if (me.Bot is not { Wishes.Count: > 0 }) return Roll("hull" + site.Id, 100, Hour) < habit.RaiderShare ? Ship.Raider : Ship.Interceptor;
+            var shares = Ship.All.Where(k => site.Colony!.Level(Structure.Shipyard) >= b.Ships[k].Shipyard).Select(k =>
+            {
+                var usual = k == Ship.Raider ? habit.RaiderShare : k == Ship.Interceptor ? 100 - habit.RaiderShare : 0;
+                return (Ship: k, Share: WishFor(k) switch { Wish.Off => 0, Wish.Low => usual / 4, Wish.High => Math.Max(50, usual) * 4, _ => usual });
+            }).ToList();
+            var all = shares.Sum(x => x.Share);
+            if (all == 0) return null;
+            // Rolled anew for every order, not every hour: with several wishes each gets its turn.
+            var pick = Roll($"hull{site.Id}/{site.Colony!.Yard.Count}", all, b.RivalThinkMinutes * Minute);
+            foreach (var (ship, share) in shares) if ((pick -= share) < 0) return ship;
+            return null;
         }
 
         private bool Yard(Site site, string ship, int most, ref int alloy, ref int propellant)
         {
+            if (WishFor(ship) == Wish.Off) return false;
             var spec = b.Ships[ship];
             var n = Math.Min(most, Math.Min(Math.Max(berths / spec.Moorings, Everywhere(ship) == 0 ? 1 : 0), Math.Min(alloy / spec.Alloy, propellant / spec.Propellant)));
             if (n < 1 || !Order("ship.enqueue", new { siteId = site.Id, ship, count = n })) return false;
@@ -464,7 +504,7 @@ public sealed partial class Simulation
         {
             if (Roll("raid", 100, 20 * Minute) >= habit.Raids) return;
             var prey = sim.S.Sites.Values.Where(s => s.Kind is SiteKind.Settlement or SiteKind.Player && FairGame(s, conquest: false))
-                .Select(s => (Site: s, Photo: Photo(s, 5 * Hour))).Where(x => x.Photo is { } i && i.Alloy + i.Propellant >= 700).ToList();
+                .Select(s => (Site: s, Photo: Photo(s, 5 * Hour))).Where(x => x.Photo is { } i && i.Alloy + i.Propellant >= Math.Min(700, b.DepotCap[^1] / 40)).ToList();
             if (prey.Count == 0) return;
             (Site From, Site To, int Raiders, int Score)? best = null;
             foreach (var from in open)

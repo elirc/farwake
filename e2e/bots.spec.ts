@@ -29,17 +29,17 @@ test('a host fills a proving ground with bots, commands them and plays one of th
     const rook = page.locator('[data-bot]').filter({ hasText: 'Rook' });
     await expect(rook).toHaveCount(1);
     // Several at once.
-    await page.getByLabel('How many').fill('3');
+    await page.getByLabel('How many', { exact: true }).fill('3');
     await page.getByRole('button', { name: 'Add 3 bots' }).click();
     await expect(page.locator('[data-bot]')).toHaveCount(6);
 
     // Told to attack me: a warning shows on my own chart when my sensors see it.
     await page.getByRole('button', { name: 'Autopilots off' }).click();
     await expect(page.getByRole('button', { name: 'Autopilots off' })).toHaveCount(0);
-    await rook.locator('summary').click();
+    await rook.locator('summary').first().click();
     await page.locator('select[name="aim"]').selectOption(me.homeId);
     await rook.getByRole('button', { name: 'Raid', exact: true }).click();
-    await expect(rook.locator('summary')).toContainText('1 out');
+    await expect(rook.locator('summary').first()).toContainText('1 out');
     await expect(page.locator('.lost'), trouble.join('\n')).toHaveCount(0);
     await rook.getByRole('button', { name: 'Conquer', exact: true }).click(); // a last colony is safe, and the reason is said
     await expect(page.getByText(/last colony\. It can be raided/).first()).toBeVisible();
@@ -58,8 +58,8 @@ test('a host fills a proving ground with bots, commands them and plays one of th
     await page.screenshot({ path: info.outputPath('acting.png') });
     await bar.getByRole('button', { name: 'Back to my seat' }).click();
     await expect(bar).toHaveCount(0);
-    await expect(rook.locator('summary')).toContainText('2 out');
-    await expect(rook.locator('summary')).toContainText('looks in');
+    await expect(rook.locator('summary').first()).toContainText('2 out');
+    await expect(rook.locator('summary').first()).toContainText('looks in');
     expect((await snapshot(page)).view.me.id).toBe(me.id);
 
     // An ally made of a bot.
@@ -69,20 +69,20 @@ test('a host fills a proving ground with bots, commands them and plays one of th
     await page.getByRole('button', { name: /Found/ }).click();
     await openBots(page);
     const other = page.locator('[data-bot]').filter({ hasNotText: 'Rook' }).first();
-    await other.locator('summary').click();
+    await other.locator('summary').first().click();
     await other.getByRole('button', { name: 'Bring into Test Pact' }).click();
-    await expect(other.locator('summary')).toContainText('[TST]');
+    await expect(other.locator('summary').first()).toContainText('[TST]');
     await other.getByLabel('Say in the alliance channel').fill('Ready when you are');
     await other.getByRole('button', { name: 'Say', exact: true }).click();
     await expect(other.getByText('Say in the alliance channel')).toBeVisible();
 
     // Supplies, then a bot sent home for good.
     await page.locator('select[name="grant-to"]').selectOption(me.homeId);
-    await page.getByLabel('Raiders').fill('40');
+    await page.locator('input[name="raider"]').fill('40');
     const before = await raiders(page, me.homeId);
     await page.getByRole('button', { name: 'Give', exact: true }).click();
     await expect.poll(() => raiders(page, me.homeId)).toBe(before + 40);
-    await rook.locator('summary').click(); // the card was rebuilt when I came back
+    await rook.locator('summary').first().click(); // the card was rebuilt when I came back
     await rook.getByRole('button', { name: 'Send away' }).click();
     await rook.getByRole('button', { name: 'Yes, send away' }).click();
     await expect(rook).toHaveCount(0);

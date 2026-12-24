@@ -24,7 +24,7 @@ public sealed partial class Simulation
         else if (!occupied && v.RunningSinceMs is null)
         {
             v.RunningSinceMs = Now;
-            Schedule(EventKind.VictoryCheck, Now + B.VictoryHours * 3_600_000L - v.ElapsedMs, holder);
+            Schedule(EventKind.VictoryCheck, Math.Max(Now, Now + B.VictoryHours * 3_600_000L - v.ElapsedMs), holder); // a host may have shortened the count
         }
     }
 

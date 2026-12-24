@@ -103,7 +103,7 @@ function BuildQueue({ site }: { site: Site }) {
     <ol class="queue" aria-label={`Construction queue, ${c.builds.length} of ${max}`}>
       {c.builds.map((b, i) => {
         if (i) at += b.remainingMs;
-        return <Job key={b.id} title={`${structureNames[b.structure]} to level ${b.toLevel}`} first={i === 0} dueMs={b.dueMs} doneMs={at} leftMs={b.remainingMs} wholeMs={Math.max(b.remainingMs, structureMs(b.structure, b.toLevel))} frozen={!!site.occupation} />;
+        return <Job key={b.id} title={`${structureNames[b.structure]} to level ${b.toLevel}`} first={i === 0} dueMs={b.dueMs} doneMs={at} leftMs={b.remainingMs} wholeMs={Math.max(b.remainingMs, structureMs(c, b.structure, b.toLevel))} frozen={!!site.occupation} />;
       })}
     </ol>
   );

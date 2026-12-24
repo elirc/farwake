@@ -55,9 +55,9 @@ export const affordable = (c: Colony, o: YardOption) =>
 export const sumOf = (c: Counts, stat: 'strike' | 'guard' | 'hold') => Object.entries(c).reduce((t, [k, n]) => t + n * (rules.value!.ships[k]?.[stat] ?? 0), 0);
 
 /** Whole length of a build, for its progress line. A build that was frozen resumes with less, so never show less than is left. */
-export function structureMs(structure: string, toLevel: number): number {
+export function structureMs(c: Colony, structure: string, toLevel: number): number {
   const b = balance();
-  return Math.round((b.structures[structure]?.minutes ?? 0) * 60 * (b.timeGrowthPermille / 1000) ** Math.max(0, toLevel - 2)) * 1000;
+  return Math.round((b.structures[structure]?.minutes ?? 0) * 60 * (b.timeGrowthPermille / 1000) ** Math.max(0, toLevel - 2)) * 1000 * 100 / c.buildSpeed;
 }
 
 const DAY = 24 * HOUR;

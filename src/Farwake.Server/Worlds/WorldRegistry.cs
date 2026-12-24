@@ -8,12 +8,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Farwake.Server.Worlds;
 
 /// <summary>One host per world, plus the one timer that wakes whichever world has something due next.</summary>
-public sealed class WorldRegistry(IDbContextFactory<Db> dbs, IHubContext<WorldHub> hub, TimeProvider clock, ILogger<WorldRegistry> logger) : BackgroundService
+public sealed class WorldRegistry(IDbContextFactory<Db> dbs, IHubContext<WorldHub> hub, TimeProvider clock, ILogger<WorldRegistry> logger, IConfiguration config) : BackgroundService
 {
     private readonly ConcurrentDictionary<string, WorldHost> _hosts = new();
+    private readonly TimeSpan _patience = TimeSpan.FromMilliseconds(config.GetValue("Farwake:SandboxPatienceMs", 1000));
     private readonly SemaphoreSlim _wake = new(0, 1);
 
-    public WorldHost Get(string id) => _hosts.GetOrAdd(id, x => new WorldHost(x, dbs, hub, clock, logger, Wake));
+    public WorldHost Get(string id) => _hosts.GetOrAdd(id, x => new WorldHost(x, dbs, hub, clock, logger, Wake, _patience));
 
     private void Wake() { try { _wake.Release(); } catch (SemaphoreFullException) { } }
 

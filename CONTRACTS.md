@@ -181,16 +181,23 @@ SignalR `/hub` sends only `{worldId, version}` after commit; clients then fetch 
 ### Bots and test controls
 For the host of a sandbox. Everybody else is refused with `host_only`, ordinary worlds with `not_a_sandbox`. Bots are captains with a `Bot` plan: style (balanced, raider, builder, idle), autopilot, social,
 minutes between looks (5 to 1440). They act only through section 14's commands. Unlike rivals (section 10's restraint) they press people as people would.
-`GET bots` · `POST bots {count 1..10, name?, style?, strength, everyMinutes, social, seatId?}` (no style: a mixture) · `POST bots/{id|all}/settings {style?, everyMinutes?, autopilot?, social?}` ·
-`POST bots/{id|all}/orders {action, siteId?, text?}` with action scout, raid, conquest, defend, recall, sos, say, leave, look, or ally (one bot only) ·
+`GET bots` · `POST bots {count 1..10, name?, style?, strength, everyMinutes, social, seatId?}` (no style: a mixture) · `POST bots/{id|all}/settings {style?, everyMinutes?, autopilot?, social?, buildSpeed? 10..10000, wishes? {structure or ship: off|low|normal|high}}` ·
+`POST bots/{id|all}/orders {action, siteId?, text?, count?}` with action scout, raid, conquest, defend, recall, sos, say, leave, look, build (`text` a structure), ships (`text` a ship), or ally (one bot only) ·
 `POST grants {siteId, ships, alloy, propellant}` to a colony of the host or of a bot, at most 500 of each ship, stock up to the depot cap. Sending a bot away is `DELETE members/{id}`, as for a person.
 `?as={botId}` on any read, `quote` or `commands` answers as that bot's seat. The server checks on every request that the caller hosts this sandbox and that the seat is a bot's.
 Given ships count as created (section 17). A world has at most 20 captains. When no berth is left a bot settles at the empty outpost farthest from everybody.
-Restoring a sandbox brings back its people and its bots.
+Restoring a sandbox brings back its people, its bots with their settings, and the host's numbers.
+`buildSpeed` is a percentage of everybody else's speed. `wishes` guide the autopilot only, never the host's orders; unnamed keys stay as they are.
+`POST levels {siteId, levels}`: 1 to the maximum, at a colony of the host or of a bot, refused with `being_built` for a structure in the queue.
+`GET tuning` gives the numbers the world began with. `POST tuning` replaces the whole `Tuning` (Tuning.cs; ranges in `Tuning.Check`): percentages are of the beginning numbers, so they never compound; what is left out is normal. Costs, shipbuilding and travel percentages apply on top of a ship's own changed numbers.
+What a ship is for cannot be tuned to nothing (strike, guard and hold stay at least 1 where they were). Flight is at most 120 minutes a hop. Ring periods cannot be tuned.
+On a change: every colony is settled first, stock is cut to the new cap, work in the queues keeps the share that is done, a running victory count goes on to its new end. Fleets in flight and running occupations keep their times.
+A sandbox that cannot be settled within `Farwake:SandboxPatienceMs` (1000) gives up the lost time instead of owing it, and says `behind` in the snapshot. A moment skipped to is always reached. Ordinary worlds always catch up in full.
+The snapshot carries `rulesRevision` and `tuning`; a client fetches `GET rules` again when the revision differs.
 
 ## 15. Save format
 SQLite through EF Core migrations. `Worlds.StateJson` is the whole `WorldState` with `schema` and `rulesVersion`; `Reports`, `Notices`, `Receipts`
-and `Ledger` are append-only rows. One transaction writes all of them. Each world carries its own copy of the balance it started with.
+and `Ledger` are append-only rows. One transaction writes all of them. Each world carries its own copy of the balance it started with. In a sandbox whose host changed numbers, `balance` holds the numbers in force, `baseBalance` the first ones and `tuning` the changes.
 
 ## 16. Worked match: Cinder Crossing (also the gate-3 fixture)
 A and B allied; C alone. All offsets 0, rest windows off, `nowMs` starts at 17,400,000 (**04:50**); the inner ring turns at 05:00, so its site i then sits at slot i+4.

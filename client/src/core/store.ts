@@ -78,6 +78,8 @@ export async function sitIn(botId: string | null) {
   await refresh();
 }
 
+/** Which edition of the rules is loaded. The first snapshot of a world always fetches them. */
+let rulesRevision = -1;
 let loading: Promise<void> | null = null;
 let again = false;
 export function refresh(): Promise<void> {
@@ -91,8 +93,15 @@ export function refresh(): Promise<void> {
         const next = await get<Snapshot>(worldPath('/snapshot'));
         if (chair.value !== seat) { again = true; continue; }
         if (snapshot.value?.worldId === id && next.view.me.id === snapshot.value.view.me.id && next.view.version < snapshot.value.view.version) return;
-        receivedAt = performance.now();
-        snapshot.value = next;
+        const arrived = performance.now();
+        let changed: Rules | null = null;
+        if (next.view.rulesRevision !== rulesRevision) {
+          changed = await get<Rules>(worldPath('/rules'));
+          if (chair.value !== seat) { again = true; continue; }
+        }
+        receivedAt = arrived;
+        rulesRevision = next.view.rulesRevision;
+        batch(() => { if (changed) rules.value = changed; snapshot.value = next; });
         now.value = worldNow();
         if (link.value !== 'live' && subscribed && hub?.state === HubConnectionState.Connected) link.value = 'live';
         const active = activeColony.value && next.view.sites.find((s) => s.id === activeColony.value)?.access === 'own';
@@ -133,7 +142,6 @@ export async function enterWorld(id: string) {
   worldId.value = id;
   try { acting.value = sessionStorage.getItem(chairKey()); } catch { /* one's own seat, then */ }
   link.value = 'connecting';
-  rules.value = await get<Rules>(`/api/worlds/${id}/rules`);
   await refresh();
   const h = new HubConnectionBuilder().withUrl('/hub').configureLogging(LogLevel.None)
     .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (c) => Math.min(15_000, 500 * 2 ** c.previousRetryCount) }).build();
@@ -159,6 +167,7 @@ export function leaveWorld() {
   const old = hub;
   hub = null;
   void old?.stop();
+  rulesRevision = -1;
   acting.value = worldId.value = snapshot.value = rules.value = selected.value = drawer.value = draft.value = openReport.value = forecastAt.value = activeColony.value = null;
 }
 

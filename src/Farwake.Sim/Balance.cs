@@ -59,6 +59,9 @@ public sealed record Balance
     public int VictoryHours { get; init; }
     public int StrandedRetryMinutes { get; init; }
     public int RivalThinkMinutes { get; init; }
+    /// <summary>How fast structures and ships are built, in percent. Only a sandbox's host changes these. See Tuning.cs.</summary>
+    public int BuildSpeedPercent { get; init; } = 100;
+    public int YardSpeedPercent { get; init; } = 100;
 
     public static Balance Default { get; } = Load();
 
@@ -85,10 +88,10 @@ public sealed record Balance
     }
 
     public long StructureMs(string structure, int level) =>
-        Grow(Structures[structure].Minutes * 60, TimeGrowthPermille, Math.Max(0, level - 1)) * 1000L;
+        Grow(Structures[structure].Minutes * 60, TimeGrowthPermille, Math.Max(0, level - 1)) * 1000L * 100 / BuildSpeedPercent;
 
     public long ShipMs(string ship, int shipyardLevel) =>
-        Ships[ship].Minutes * 60_000L * 100 / (100 + ShipyardSpeedPercentPerLevel * Math.Max(0, shipyardLevel - 1));
+        Ships[ship].Minutes * 60_000L * 100 / (100 + ShipyardSpeedPercentPerLevel * Math.Max(0, shipyardLevel - 1)) * 100 / YardSpeedPercent;
 }
 
 public readonly record struct Cost(int Alloy, int Propellant)

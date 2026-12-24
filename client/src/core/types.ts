@@ -26,7 +26,7 @@ export interface Upgrade { structure: string; level: number; nextLevel: number; 
 export interface YardOption { ship: string; alloy: number; propellant: number; ms: number; /** How many more the empire has moorings for. */ room: number; blocked?: string }
 export interface Colony {
   alloy: number; propellant: number; alloyRate: number; propellantRate: number; cap: number; reserve: number; levels: Counts; garrison: Counts;
-  builds: BuildItem[]; yard: ShipItem[]; guard: number; guardPercent: number; sensorMinutes: number; unrestUntilMs?: number; graceUntilMs?: number;
+  builds: BuildItem[]; yard: ShipItem[]; /** Percent of the usual construction speed. */ buildSpeed: number; guard: number; guardPercent: number; sensorMinutes: number; unrestUntilMs?: number; graceUntilMs?: number;
   upgrades?: Upgrade[]; ships?: YardOption[];
 }
 export interface Site {
@@ -48,8 +48,15 @@ export interface View {
   orbit: { offsets: number[]; periodsMs: number[]; laneKey: string; nextTurnMs: number };
   players: PlayerView[]; sites: Site[]; fleets: Fleet[]; threats: Threat[]; alliance?: Alliance;
   allianceInvites: { allianceId: string; name: string; tag: string; byId: string; atMs: number }[]; victory: Victory;
+  /** Rises when the host changes the world's numbers; the rules have to be fetched again then. */
+  rulesRevision: number; tuning?: Tuning;
 }
-export interface Snapshot { worldId: string; speed: number; paused: boolean; host: boolean; /** The viewer's own seat, even while playing for a bot. */ seat: string; fixture?: string; serverMs: number; view: View }
+export type ShipTuning = Partial<Pick<ShipSpec, 'strike' | 'guard' | 'hold' | 'alloy' | 'propellant' | 'minutes' | 'fuelPerHop' | 'minutesPerHop'>>;
+export interface Tuning {
+  production: number; storage: number; costs: number; buildSpeed: number; yardSpeed: number; travelSpeed: number; occupationTime: number;
+  victoryHours?: number; commandCapacity?: number; mooringsPerColony?: number; ships: Record<string, ShipTuning>;
+}
+export interface Snapshot { worldId: string; speed: number; paused: boolean; /** The computer that runs it cannot keep up with the speed asked for. */ behind: boolean; host: boolean; /** The viewer's own seat, even while playing for a bot. */ seat: string; fixture?: string; serverMs: number; view: View }
 
 export interface ShipSpec { alloy: number; propellant: number; minutes: number; strike: number; guard: number; hold: number; fuelPerHop: number; minutesPerHop: number; shipyard: number; moorings: number }
 export interface TraitSpec { label: string; blurb: string }

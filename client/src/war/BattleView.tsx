@@ -1,5 +1,5 @@
 import { num, playerName, shipNames, total } from '../core/format';
-import { rules } from '../core/store';
+import { rules, view } from '../core/store';
 import type { Site } from '../core/types';
 import { OwnerMark, ShipGlyph } from '../map/glyphs';
 import { Who, standing } from '../colony/marks';
@@ -68,9 +68,10 @@ export function BattleView({ b, site }: { b: BattleBody; site?: Site }) {
       )}
 
       <details class="check">
-        <summary>Check the sum{wrong.length > 0 && <span class="threat"> (does not match)</span>}</summary>
+        <summary>Check the sum{wrong.length > 0 && view.value!.rulesRevision === 0 && <span class="threat"> (does not match)</span>}</summary>
         <Sum r={again} guardPercent={x.guardPercent} arriving={arriving} holding={holding} sharers={winners.map(nameOf)} />
-        {wrong.length ? <p class="threat" role="alert"><b>This does not match the stored report:</b> {wrong.join('; ')}. The stored result stands. Please tell the host.</p>
+        {wrong.length && view.value!.rulesRevision > 0 ? <p>The host has changed this sandbox's numbers since this battle, so today's numbers give another sum. The stored result was right when it was fought.</p>
+          : wrong.length ? <p class="threat" role="alert"><b>This does not match the stored report:</b> {wrong.join('; ')}. The stored result stands. Please tell the host.</p>
           : <p class="good">Worked out again in your browser from the ship counts. It matches the server's report exactly.</p>}
       </details>
 

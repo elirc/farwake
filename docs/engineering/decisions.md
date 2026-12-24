@@ -23,3 +23,6 @@ leave and anyone may join. It is the moment the alliance channel exists for.
 **Bots are captains, not a mode.** A bot is an ordinary player with a plan attached. Invitations, protection, notices, reports and views treat it as a person, so what is tested with bots is what people
 will meet. It borrows the rivals' judgement without their manners: rivals hold back from people, a stand-in for a person must not. `?as=` reuses each existing read and order instead of adding a second set,
 which means a host in a bot's seat gets that seat's filtered view and nothing more. All of it is refused outside sandboxes inside the rules themselves, not only at the door.
+
+**Changed numbers are kept as changes.** A sandbox stores what the host set and the numbers it began with, and works out the numbers in force from both. So percentages never compound, "back to normal" is exact, and
+everybody can be told what differs. The rules read one balance as before. Ring periods are left out: orbits follow from absolute time, so a new period would make every moon jump under fleets in flight.

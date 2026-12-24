@@ -1,0 +1,6 @@
+.numbers summary, .building summary { cursor: pointer; min-height: var(--tap); padding: 8px 0; }
+.numbers .grid, .building .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.numbers input, .numbers select, .building select, .building input { width: 100%; min-width: 0; }
+.numbers label .dim { display: inline; font-size: inherit; margin: 0; }
+.building > .stack { padding: 4px 0 10px; }
+.exact { align-items: end; } .exact label { flex: 1; } .exact input, .exact select { width: 100%; min-width: 0; }

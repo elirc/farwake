@@ -15,10 +15,10 @@ public sealed partial class Simulation
 
     public int FuelFor(Site origin, IEnumerable<KeyValuePair<string, int>> ships, int hops)
     {
-        var perHop = ships.Sum(s => B.Ships[s.Key].FuelPerHop * s.Value);
+        var perHop = ships.Sum(s => (long)B.Ships[s.Key].FuelPerHop * s.Value);
         var extra = Math.Max(0, ColoniesOf(origin.OwnerId!).Count() - B.FreeColonies);
         var percent = 100 + B.FuelPercentPerExtraColony * extra + TraitOf(origin).FuelPercent;
-        return Math.Max(1, (perHop * hops * percent + 99) / 100);
+        return (int)Math.Clamp((perHop * hops * percent + 99) / 100, 1, int.MaxValue);
     }
 
     /// <summary>Validates an order completely without changing anything.</summary>

@@ -56,6 +56,11 @@ public sealed class WorldState
     public long NextId { get; set; } = 1;
     public long Version { get; set; } = 1;
     public Balance Balance { get; set; } = Balance.Default;
+    /// <summary>What the world began with, once a host has changed something. Null until then.</summary>
+    public Balance? BaseBalance { get; set; }
+    public Tuning? Tuning { get; set; }
+    /// <summary>Rises with every change of the numbers, so that browsers know to fetch them again.</summary>
+    public int RulesRevision { get; set; }
     public int[] RingOffsets { get; set; } = [0, 0, 0];
     public SortedDictionary<string, Site> Sites { get; set; } = new(StringComparer.Ordinal);
     public SortedDictionary<string, Player> Players { get; set; } = new(StringComparer.Ordinal);

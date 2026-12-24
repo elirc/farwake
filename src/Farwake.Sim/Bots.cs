@@ -7,6 +7,9 @@ public enum BotStyle { Balanced, Raider, Builder, Idle }
 /// <summary>How developed a spawned bot's home is.</summary>
 public enum BotStrength { Newcomer, Settled, Veteran }
 
+/// <summary>How much a bot is to build of something. Off means never of its own accord; the host can still order it.</summary>
+public enum Wish { Off, Low, Normal, High }
+
 public sealed record BotNote(long AtMs, string Text);
 public sealed record BotSpec(string? Name = null, BotStyle Style = BotStyle.Balanced, int EveryMinutes = 10, BotStrength Strength = BotStrength.Newcomer, bool Social = true, string? SeatId = null);
 
@@ -21,11 +24,15 @@ public sealed class BotPlan
     public bool Social { get; set; } = true;
     /// <summary>World minutes between looks at the game.</summary>
     public int EveryMinutes { get; set; } = 10;
+    /// <summary>How fast its structures and ships are finished, in percent of everybody else's.</summary>
+    public int BuildSpeed { get; set; } = 100;
+    /// <summary>Structures and ships it wants more, less or not at all. What is not named is left to its own judgement.</summary>
+    public SortedDictionary<string, Wish> Wishes { get; set; } = new(StringComparer.Ordinal);
     /// <summary>Its last few orders, newest last, for the host.</summary>
     public List<BotNote> Recent { get; set; } = [];
 }
 
-public sealed record BotView(string Id, string Name, string HomeId, BotStyle Style, BotStrength Strength, bool Autopilot, bool Social, int EveryMinutes, string? AllianceTag, bool Invited,
+public sealed record BotView(string Id, string Name, string HomeId, BotStyle Style, BotStrength Strength, bool Autopilot, bool Social, int EveryMinutes, int BuildSpeed, IReadOnlyDictionary<string, Wish> Wishes, string? AllianceTag, bool Invited,
     int Colonies, IReadOnlyDictionary<string, int> Ships, int FleetsOut, int Occupying, long? NextLookMs, IReadOnlyList<BotNote> Recent);
 
 /// <summary>
@@ -126,6 +133,8 @@ public sealed partial class Simulation
     public void BringBack(WorldState from)
     {
         RequireSandbox();
+        // The host's numbers are settings, not part of the position, so they stay.
+        if (from.Tuning is { } t) { Tune(t); S.RulesRevision = from.RulesRevision + 1; }
         // Seats change names with their captains, and a newcomer may bear the name another seat began with. The earlier names were all different, so they are taken over together.
         foreach (var p in S.Players.Values) if (from.Players.TryGetValue(p.Id, out var then)) p.Name = then.Name;
         foreach (var old in from.Players.Values.Where(p => !p.Rival && !p.Vacant).OrderBy(p => p.Bot is not null).ThenBy(p => p.JoinedMs).ThenBy(p => p.Id, IdOrder.Instance))
@@ -133,7 +142,9 @@ public sealed partial class Simulation
             var seat = S.Players.ContainsKey(old.Id) ? old.Id : null;
             if (old.Bot is { } plan)
             {
-                SpawnBot(new BotSpec(old.Name, plan.Style, plan.EveryMinutes, plan.Strength, plan.Social, seat), old.Id).Bot!.Autopilot = plan.Autopilot;
+                var bot = SpawnBot(new BotSpec(old.Name, plan.Style, plan.EveryMinutes, plan.Strength, plan.Social, seat), old.Id).Bot!;
+                (bot.Autopilot, bot.Wishes) = (plan.Autopilot, new(plan.Wishes, StringComparer.Ordinal));
+                if (plan.BuildSpeed != 100) Retime(ColoniesOf(old.Id).ToList(), () => bot.BuildSpeed = plan.BuildSpeed);
                 continue;
             }
             if (seat is not null) { TakeSeat(seat, old.Name); continue; }
@@ -150,12 +161,18 @@ public sealed partial class Simulation
         if (everyMinutes is < MinEveryMinutes or > MaxEveryMinutes) throw new RuleException("bad_bot", $"A bot looks at the game every {MinEveryMinutes} to {MaxEveryMinutes} minutes.");
     }
 
-    public void SetBot(string playerId, BotStyle? style, int? everyMinutes, bool? autopilot, bool? social)
+    public void SetBot(string playerId, BotStyle? style, int? everyMinutes, bool? autopilot, bool? social, int? buildSpeed = null, IReadOnlyDictionary<string, Wish>? wishes = null)
     {
         RequireSandbox();
         var p = RequireBot(playerId);
         var plan = p.Bot!;
         CheckPlan(style ?? plan.Style, everyMinutes ?? plan.EveryMinutes);
+        if (buildSpeed is < 10 or > 10_000) throw new RuleException("bad_bot", "A bot builds at 10 to 10000 percent of normal speed.");
+        foreach (var (k, w) in wishes ?? new Dictionary<string, Wish>())
+            if (!Enum.IsDefined(w) || !(Structure.All.Contains(k) || B.Ships.ContainsKey(k))) throw new RuleException("bad_bot", "Bots do not know how to build that.");
+        if (buildSpeed is { } speed && speed != plan.BuildSpeed) Retime(ColoniesOf(p.Id).ToList(), () => plan.BuildSpeed = speed);
+        // Only what is named changes, so a wish for every bot leaves each one's other wishes alone.
+        foreach (var (k, w) in wishes ?? new Dictionary<string, Wish>()) if (w == Wish.Normal) plan.Wishes.Remove(k); else plan.Wishes[k] = w;
         var sooner = (everyMinutes ?? plan.EveryMinutes) != plan.EveryMinutes || (autopilot == true && !plan.Autopilot);
         (plan.Style, plan.EveryMinutes, plan.Autopilot, plan.Social) = (style ?? plan.Style, everyMinutes ?? plan.EveryMinutes, autopilot ?? plan.Autopilot, social ?? plan.Social);
         if (sooner) PlanLook(p, 1);
@@ -169,7 +186,7 @@ public sealed partial class Simulation
     }
 
     /// <summary>One quick order for a bot. It picks the port and the ships; every rule still applies.</summary>
-    public string DirectBot(string playerId, string? act, string? siteId, string? text)
+    public string DirectBot(string playerId, string? act, string? siteId, string? text, int count = 1)
     {
         RequireSandbox();
         var me = RequireBot(playerId);
@@ -192,6 +209,8 @@ public sealed partial class Simulation
                 foreach (var f in S.Fleets.Values.Where(f => f.OwnerId == me.Id && f.State is not (FleetState.Returning or FleetState.Adrift)).ToList())
                     try { Do("fleet.recall", new { fleetId = f.Id }); back++; } catch (RuleException e) { refused = e; }
                 return back > 0 ? $"{me.Name} called {back} {(back == 1 ? "fleet" : "fleets")} home." : throw refused ?? new RuleException("nothing_out", $"{me.Name} has no fleet to call home.");
+            case "build": return $"{me.Name}: " + Do("build.enqueue", new { siteId, structure = text }).Message;
+            case "ships": return $"{me.Name}: " + Do("ship.enqueue", new { siteId, ship = text, count }).Message;
             case "sos": return Do("sos.raise", new { siteId, note = text }).Message;
             case "say": return Do("alliance.say", new { text }).Message;
             case "look":
@@ -290,7 +309,7 @@ public sealed partial class Simulation
             var fleets = S.Fleets.Values.Where(f => f.OwnerId == p.Id).ToList();
             foreach (var s in ColoniesOf(p.Id)) AddShips(ships, s.Colony!.Garrison);
             foreach (var f in fleets) AddShips(ships, f.Ships);
-            return new BotView(p.Id, p.Name, p.HomeId, p.Bot!.Style, p.Bot.Strength, p.Bot.Autopilot, p.Bot.Social, p.Bot.EveryMinutes, p.AllianceId is { } a ? S.Alliances[a].Tag : null,
+            return new BotView(p.Id, p.Name, p.HomeId, p.Bot!.Style, p.Bot.Strength, p.Bot.Autopilot, p.Bot.Social, p.Bot.EveryMinutes, p.Bot.BuildSpeed, p.Bot.Wishes, p.AllianceId is { } a ? S.Alliances[a].Tag : null,
                 S.Alliances.Values.Any(x => x.Invites.Any(i => i.PlayerId == p.Id)), ColoniesOf(p.Id).Count(), ships, fleets.Count, S.Sites.Values.Count(s => s.Occupation?.OccupierId == p.Id),
                 p.Bot.Autopilot ? S.Events.Where(e => e.Kind == EventKind.RivalThink && e.Ref == p.Id).Min(e => (long?)e.DueMs) : null, p.Bot.Recent);
         }),

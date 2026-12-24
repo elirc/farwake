@@ -12,7 +12,7 @@ public sealed record IntelView(long AtMs, string ById, string? OwnerId, IReadOnl
 public sealed record UpgradeView(string Structure, int Level, int NextLevel, int Alloy, int Propellant, long Ms, string Before, string After, string? Blocked);
 public sealed record YardView(string Ship, int Alloy, int Propellant, long Ms, int Room, string? Blocked);
 public sealed record ColonyView(double Alloy, double Propellant, int AlloyRate, int PropellantRate, int Cap, int Reserve, IReadOnlyDictionary<string, int> Levels,
-    IReadOnlyDictionary<string, int> Garrison, IReadOnlyList<BuildItem> Builds, IReadOnlyList<ShipItem> Yard, int Guard, int GuardPercent, int SensorMinutes,
+    IReadOnlyDictionary<string, int> Garrison, IReadOnlyList<BuildItem> Builds, IReadOnlyList<ShipItem> Yard, int BuildSpeed, int Guard, int GuardPercent, int SensorMinutes,
     long? UnrestUntilMs, long? GraceUntilMs, IReadOnlyList<UpgradeView>? Upgrades, IReadOnlyList<YardView>? Ships);
 public sealed record SiteView(string Id, string Name, int Ring, int Index, string Trait, bool Relay, SiteKind Kind, string? OwnerId, string Access, bool LastColony,
     OccupationView? Occupation, ColonyView? Colony, IntelView? Intel);
@@ -21,7 +21,7 @@ public sealed record FleetView(string Id, string OwnerId, string OriginId, strin
 public sealed record ThreatView(string FleetId, string TargetId, string? OriginId, long ArriveMs, string? Size, string? Mission);
 public sealed record AllianceInviteView(string AllianceId, string Name, string Tag, string ById, long AtMs);
 public sealed record WorldView(string Name, bool Sandbox, bool RestWindows, long UtcMidnightOffsetMs, long Version, long NowMs, MeView Me, OrbitView Orbit, IReadOnlyList<PlayerView> Players,
-    IReadOnlyList<SiteView> Sites, IReadOnlyList<FleetView> Fleets, IReadOnlyList<ThreatView> Threats, Alliance? Alliance, IReadOnlyList<AllianceInviteView> AllianceInvites, VictoryState Victory);
+    IReadOnlyList<SiteView> Sites, IReadOnlyList<FleetView> Fleets, IReadOnlyList<ThreatView> Threats, Alliance? Alliance, IReadOnlyList<AllianceInviteView> AllianceInvites, VictoryState Victory, int RulesRevision, Tuning? Tuning);
 
 public sealed partial class Simulation
 {
@@ -40,7 +40,7 @@ public sealed partial class Simulation
             Threats(me),
             me.AllianceId is null ? null : AllianceFor(S.Alliances[me.AllianceId]),
             [.. S.Alliances.Values.SelectMany(a => a.Invites.Where(i => i.PlayerId == me.Id).Select(i => new AllianceInviteView(a.Id, a.Name, a.Tag, i.ById, i.AtMs)))],
-            S.Victory);
+            S.Victory, S.RulesRevision, S.Tuning);
     }
 
     private static FleetView ViewOf(Fleet f) => new(f.Id, f.OwnerId, f.OriginId, f.TargetId, f.Mission, f.Side, f.State, f.Ships, f.Alloy, f.Propellant, f.Path, f.DepartMs, f.ArriveMs, f.FromPermille, f.SosId);
@@ -74,7 +74,7 @@ public sealed partial class Simulation
         var c = s.Colony!;
         var (a, p) = StockAt(s, Now);
         var support = S.Fleets.Values.Where(f => f.TargetId == s.Id && f.State == FleetState.Support);
-        return new ColonyView((double)a / Fx.One, (double)p / Fx.One, AlloyRate(s), PropellantRate(s), Cap(s), Reserve(s), c.Levels, c.Garrison, c.Builds, c.Yard,
+        return new ColonyView((double)a / Fx.One, (double)p / Fx.One, AlloyRate(s), PropellantRate(s), Cap(s), Reserve(s), c.Levels, c.Garrison, c.Builds, c.Yard, B.BuildSpeedPercent * Handicap(s) / 100,
             (GuardOf(c.Garrison) + support.Sum(f => GuardOf(f.Ships))) * (100 + GuardPercent(s)) / 100, GuardPercent(s), SensorMinutes(s), c.UnrestUntilMs, c.GraceUntilMs,
             own ? [.. Structure.All.Select(k => UpgradeFor(s, k, a, p))] : null, own ? [.. Ship.All.Select(k => YardFor(s, k, a, p))] : null);
     }
@@ -85,7 +85,7 @@ public sealed partial class Simulation
         var level = c.Level(key) + c.Builds.Count(b => b.Structure == key);
         if (level >= B.MaxLevel) return new UpgradeView(key, c.Level(key), level, 0, 0, 0, Effect(s, key, level), Effect(s, key, level), "Highest level");
         var cost = B.StructureCost(key, level);
-        return new UpgradeView(key, c.Level(key), level + 1, cost.Alloy, cost.Propellant, B.StructureMs(key, level), Effect(s, key, level), Effect(s, key, level + 1),
+        return new UpgradeView(key, c.Level(key), level + 1, cost.Alloy, cost.Propellant, BuildMsAt(s, key, level), Effect(s, key, level), Effect(s, key, level + 1),
             s.Occupation is not null ? "Occupied: nothing can be ordered here"
             : c.Builds.Count >= B.MaxQueue ? "Construction queue is full" : Shortfall(s, cost, alloy, propellant));
     }

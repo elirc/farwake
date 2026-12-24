@@ -67,8 +67,9 @@ for (const [name, viewport] of [['desktop', { width: 1366, height: 820 }], ['pho
       await closePanes(page);
       const ends = siteOf(await snapshot(page), claim.targetId).occupation.endsMs;
       // The rival's relief really comes. Watch it land before going on to the end.
-      await expect.poll(async () => { const v = (await snapshot(page)).view; await skipTo(page, Math.min(ends, v.nowMs + 15 * MIN)); return v.threats.some((t: any) => t.targetId === claim.targetId); }, { timeout: 60_000 }).toBe(true);
-      await skipTo(page, (await snapshot(page)).view.threats.find((t: any) => t.targetId === claim.targetId).arriveMs);
+      let relief = 0; // kept from the look that found it: the sandbox runs on, and by a second look it may have landed
+      await expect.poll(async () => { const v = (await snapshot(page)).view; await skipTo(page, Math.min(ends, v.nowMs + 15 * MIN)); relief = v.threats.find((t: any) => t.targetId === claim.targetId)?.arriveMs ?? 0; return relief > 0; }, { timeout: 60_000 }).toBe(true);
+      await skipTo(page, relief);
       for (let i = 0; i < 4 && siteOf(await snapshot(page), claim.targetId).access !== 'own'; i++) {
         const o = siteOf(await snapshot(page), claim.targetId).occupation;
         expect(o, 'the occupation must survive the relief').toBeTruthy();

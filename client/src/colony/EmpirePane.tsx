@@ -82,7 +82,7 @@ function Row({ s, needs }: { s: Site; needs: Need[] }) {
         {slow && <small class="threat">{slow.share}: {slow.why}</small>}
       </div>
       <div class="cell work">
-        <Work idle="Nothing building" what={b && `${structureNames[b.structure]} ${b.toLevel}`} due={b?.dueMs} left={b?.remainingMs ?? 0} whole={b ? structureMs(b.structure, b.toLevel) : 1} more={c.builds.length - 1} frozen={frozen} />
+        <Work idle="Nothing building" what={b && `${structureNames[b.structure]} ${b.toLevel}`} due={b?.dueMs} left={b?.remainingMs ?? 0} whole={b ? Math.max(b.remainingMs, structureMs(c, b.structure, b.toLevel)) : 1} more={c.builds.length - 1} frozen={frozen} />
         <Work idle="Yard idle" what={y && `${y.count} ${shipNames[y.ship]?.[y.count === 1 ? 0 : 1]}`} due={y?.dueMs} left={y?.remainingMs ?? 0} whole={c.ships?.find((x) => x.ship === y?.ship)?.ms ?? 1} more={c.yard.length - 1} frozen={frozen} />
       </div>
       <div class="cell guard" title={shipText(c.garrison)}><b class={c.guard === 0 ? 'threat' : ''}>{num(c.guard)}</b><small class="dim slim">guard</small></div>

@@ -21,7 +21,11 @@ public sealed partial class Simulation
     public int SensorMinutes(Site site, int? level = null) => (level ?? site.Colony!.Level(Structure.Sensor)) * B.SensorMinutesPerLevel + TraitOf(site).SensorMinutes;
     public int GuardPercent(Site site, int? level = null) => (level ?? site.Colony?.Level(Structure.Spire) ?? 0) * B.SpireGuardPercentPerLevel + TraitOf(site).GuardPercent;
     public long ShipMsAt(Site site, string ship, int? level = null) =>
-        B.ShipMs(ship, level ?? site.Colony!.Level(Structure.Shipyard)) * 100 / (100 + TraitOf(site).YardPercent);
+        Math.Max(1000, B.ShipMs(ship, level ?? site.Colony!.Level(Structure.Shipyard)) * 100 / (100 + TraitOf(site).YardPercent) * 100 / Handicap(site));
+    /// <summary>From <paramref name="level"/> to the next.</summary>
+    public long BuildMsAt(Site site, string structure, int level) => Math.Max(1000, B.StructureMs(structure, level) * 100 / Handicap(site));
+    /// <summary>A bot may be set to build faster or slower than people do. A hundred for everybody else.</summary>
+    private int Handicap(Site site) => site.OwnerId is { } o && S.Players[o].Bot is { } bot ? bot.BuildSpeed : 100;
 
     public int CommandCapacity(string playerId) =>
         B.BaseCommandCapacity + ColoniesOf(playerId).Sum(s => s.Colony!.Level(Structure.Spire) / B.SpireLevelsPerCommand);
@@ -121,7 +125,7 @@ public sealed partial class Simulation
         RequireStock(site, cost);
 
         Spend(site, cost);
-        var item = new BuildItem { Id = S.MakeId("B"), Structure = p.Structure, ToLevel = from + 1, RemainingMs = B.StructureMs(p.Structure, from) };
+        var item = new BuildItem { Id = S.MakeId("B"), Structure = p.Structure, ToLevel = from + 1, RemainingMs = BuildMsAt(site, p.Structure, from) };
         c.Builds.Add(item);
         ResumeQueues(site);
         Log("build", $"{me.Name} queued {p.Structure} {item.ToLevel} at {site.Name} for {cost.Alloy} alloy, {cost.Propellant} propellant.", me.Id, site.Id);
