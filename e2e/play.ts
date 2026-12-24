@@ -61,5 +61,5 @@ export async function advanceTo(host: Page, hour: number, minute: number) {
     if (target < now) throw new Error(`Already past ${target}: ${now}`);
     const r = await fetch(`/api/worlds/${id}/clock`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Farwake-Csrf': csrf }, body: JSON.stringify({ action: 'skip', ms: target - now }) });
     if (!r.ok) throw new Error(await r.text());
-  }, [id, (hour * 60 + minute) * 60_000] as const);
+  }, [id, Math.round((hour * 60 + minute) * 60_000)] as const);
 }
