@@ -28,7 +28,7 @@ Traffic on your network is then unencrypted, so use a password you use nowhere e
 Others on your network could make accounts too. To admit only people you tell, add `--Farwake:RegistrationCode=<a word>`; the sign-up form then asks for it.
 
 **Somebody left?** World, *Captains*, **Remove** takes away their access and keeps their empire for whoever you invite into the seat. **Close this world** stops it for everyone without deleting
-anything; you can reopen it from your list. You can host up to 12 open worlds.
+anything; everybody keeps it in their list, and you can reopen it from yours. You can host up to 12 open worlds.
 
 **Friends elsewhere.** The simplest private route is a mesh VPN such as Tailscale or WireGuard between your machines, using the same steps. Do not forward a port on your router
 to this server as it stands.

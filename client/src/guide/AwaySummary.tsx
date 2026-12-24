@@ -119,7 +119,7 @@ const PEOPLE = ['invite', 'joined', 'left', 'kicked', 'answered', 'sos', 'pledge
 function history(notices: Notice[]) {
   const groups: { title: string; lines: Line[] }[] = [];
   const add = (title: string, lines: Line[]) => { if (lines.length) groups.push({ title, lines: lines.sort((a, b) => (b.at ?? 0) - (a.at ?? 0)) }); };
-  const as = (n: Notice): Line => ({ key: `n${n.id}`, text: n.text.replace(/\. (?=\S).*$/, (rest) => (n.text.length > 130 ? '.' : rest)), at: n.atMs, siteId: n.siteId, reportId: n.reportId });
+  const as = (n: Notice): Line => ({ key: `n${n.id}`, text: n.text.length > 130 ? n.text.match(n.kind === 'battle' ? /^.*?\. .*?\.(?= |$)/ : /^.*?\.(?= |$)/)?.[0] ?? n.text : n.text, at: n.atMs, siteId: n.siteId, reportId: n.reportId });
   /** Repeated notices about one place become one line. */
   const collapse = (kinds: string[], say: (list: Notice[], place: string) => string): Line[] => {
     const by = new Map<string, Notice[]>();

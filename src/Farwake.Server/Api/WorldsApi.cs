@@ -38,7 +38,7 @@ public static partial class WorldsApi
         api.MapGet("/worlds", async (HttpContext http, Db db) =>
         {
             var me = http.User.UserId();
-            return Json(await db.Members.Where(m => m.UserId == me).Join(db.Worlds.Where(w => w.ClosedUtc == null || w.HostUserId == me), m => m.WorldId, w => w.Id, (m, w) => new
+            return Json(await db.Members.Where(m => m.UserId == me).Join(db.Worlds, m => m.WorldId, w => w.Id, (m, w) => new
             {
                 w.Id, w.Name, w.Sandbox, w.Fixture, host = w.HostUserId == me, w.CreatedUtc, closed = w.ClosedUtc != null, players = db.Members.Count(x => x.WorldId == w.Id),
             }).OrderByDescending(w => w.CreatedUtc).ToListAsync());

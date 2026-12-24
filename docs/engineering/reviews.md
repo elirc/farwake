@@ -55,3 +55,18 @@ orbit between two people; Gates 3 and 4 cover those.
 | Small touch targets on a phone | Slider, arrows and coach buttons are 44 px. The marks for ring turns stay small; the arrows beside them do the same |
 | A refused quote shows as a 400 in the browser console | Not changed. The player sees the reason in the composer |
 | The away summary hides the coach until dismissed | Not changed. One thing at a time |
+
+## Final critique of a clean install (Claude Fable 5.2, fresh)
+Verdict: "Yes, hand it over today, with two small client fixes first." No blocker. It played a call for help, a contested orbit and its reversal with three browsers, and attacked the API as a stranger and as a member.
+
+| Objection | Decision |
+|---|---|
+| A removed captain, or anybody in a world its host closes, is left on "Charting the rings…" for ever | Fixed. They return to their worlds with the reason. Closed worlds stay in every member's list, marked as closed |
+| "Send now" in the relief planner opened an order with no ships, and did not say that they were too few | Fixed. The ships come along, and the planner says whether they win, lose or contest, and how many more are needed |
+| The host's invitations went stale when somebody joined or left | Fixed |
+| Two buttons with one name; a new captain inherits the reports of the seat; "Raid at Fennimore." without the outcome; the contested panel did not say how much is still missing | Fixed. Inheriting is meant, and the confirmation now says so |
+| "What decided it" credits the ally and not the owner's own ships | Not changed. It answers what the ally changed; the ships of everybody are listed below |
+| A colony just lost shows "no photograph" | Not changed. The transfer report has the last known state |
+| On a phone the countdown of a fleet just launched covers the name of its origin | Not changed. It moves off within a minute or two of flight |
+
+Not reached by any reviewer: victory in a browser, rest windows and protection in a real-time world, screen reader output, twenty people at once. The first two are covered by rule tests.

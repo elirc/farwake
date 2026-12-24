@@ -22,4 +22,4 @@ House rules for builders
 | 6 | Gates 1, 2 and 3 in real browsers | lead | pass |
 | 7 | Gate 4: failure and recovery | lead | pass |
 | 8 | Review of the whole: rules and server; play | Fable 5.2, two reviewers | done; findings fixed and logged |
-| 9 | Clean install, backup and restore rehearsal, phone and desktop look, final critique | lead, then Fable 5.2 | in progress |
+| 9 | Clean install, backup and restore rehearsal, phone and desktop look, final critique | lead, then Fable 5.2 | done |

@@ -42,8 +42,8 @@ export function Harbour() {
         )}
         {closed.length > 0 && (
           <details>
-            <summary>Worlds you closed ({closed.length})</summary>
-            {closed.map((w) => <div class="world-row" key={w.id}><div><h3>{w.name}</h3><p class="dim">Standing still since you closed it. Nothing is lost.</p></div><button onClick={() => void reopen(w.id)}>Reopen</button></div>)}
+            <summary>Closed worlds ({closed.length})</summary>
+            {closed.map((w) => <div class="world-row" key={w.id}><div><h3>{w.name}</h3><p class="dim">Standing still since {w.host ? 'you' : 'its host'} closed it. Nothing is lost.</p></div>{w.host && <button onClick={() => void reopen(w.id)}>Reopen</button>}</div>)}
           </details>
         )}
         <div class="two">

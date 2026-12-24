@@ -27,10 +27,13 @@ Lead: Claude Opus 5.6 (owner's choice: "use 5.6 to lead, fable to review"). Buil
 | Gate 4: reply lost after commit, line dropped and restored, stranger refused | pass |
 | Guided session by following the coach, desktop and phone | pass, about five real minutes of play |
 | Layout: coach covers nothing at four sizes, chart is one tab stop | pass |
+| Host controls and help from the planner: ships come along, removed captain and closed world lead back to the list | pass |
 | Backup, kill, restore as the README says | done by hand, works |
+| Clean clone, started as the README says | up in 32 s; first order at 16 s, scout report after 5 min 17 s of real time |
+| Final Fable critique of the clean install | no blocker; three important findings fixed (docs/engineering/reviews.md) |
 
 ## Outstanding
-Clean install played by the lead, final Fable critique, fixes, repeat of affected tests.
+Nothing planned. Known limits are in the README.
 
 ## Exact next action
-Clone into an empty folder, start with `start.ps1`, look at the first five minutes and the returning view on desktop and phone.
+Play it with friends for a week, then look at docs/engineering/balance.md again.

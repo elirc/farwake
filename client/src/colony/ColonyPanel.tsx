@@ -52,6 +52,7 @@ function jump(from: HTMLElement, part: string) {
 
 function State({ site }: { site: Site }) {
   const c = site.colony!, o = site.occupation, b = balance(), t = now.value;
+  const waiting = view.value!.fleets.filter((f) => f.targetId === site.id && f.state === 'relief').reduce((n, f) => n + Object.entries(f.ships).reduce((m, [k, x]) => m + rules.value!.ships[k].strike * x, 0), 0);
   const half = (p: number) => (p === 50 ? 'half' : `${p}%`);
   return (
     <>
@@ -61,7 +62,7 @@ function State({ site }: { site: Site }) {
           <dl>
             <dt>Frozen</dt><dd>Building, the shipyard and every launch. Paid work keeps the time it has left.</dd>
             <dt>Running</dt><dd>Mine and refinery at {half(b.occupationProductionPercent)} rate, into the store here. Whoever owns the colony at the end keeps the stock.</dd>
-            {o.guard != null && <><dt>To break it</dt><dd>Relief with more than <b>{num(o.guard)} strike</b>, before the clock runs out.</dd></>}
+            {o.guard != null && <><dt>To break it</dt><dd>{o.contestedUntilMs != null ? <>One battle decides it in {span(o.contestedUntilMs - t)}. The relief there has <b>{num(waiting)} strike</b> against {num(o.guard)} guard{waiting > o.guard ? ', which wins as it stands' : <>: <b>{num(o.guard + 1 - waiting)} more</b> is needed</>}.</> : <>Relief with more than <b>{num(o.guard)} strike</b>, before the clock runs out.</>}</dd></>}
           </dl>
         </section>
       )}

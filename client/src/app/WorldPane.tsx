@@ -26,7 +26,7 @@ export function WorldPane() {
         <section class="stack">
           <h3>Captains</h3>
           {v.players.map((p) => <div class="spread wrap" key={p.id}><button class="link" onClick={() => select(v.sites.find((x) => x.ownerId === p.id)?.id ?? null)}>{p.name}{p.allianceTag ? ` [${p.allianceTag}]` : ''}</button><span class="dim">{p.id === v.me.id ? 'you · ' : p.rival ? 'server-run · ' : p.vacant ? 'empty seat · ' : ''}{p.protected ? 'protected · ' : ''}{p.colonies} {p.colonies === 1 ? 'colony' : 'colonies'}{s.host && !p.rival && !p.vacant && p.id !== v.me.id && <> · <button class="link" onClick={() => setAsk(ask === p.id ? null : p.id)}>Remove<span class="sr"> {p.name}</span></button></>}</span>
-            {ask === p.id && <div class="row wrap"><span>{p.name} loses access. Their colonies and ships stay for whoever you invite next.</span><button class="primary" onClick={() => void remove(p.id)}>Remove {p.name}</button><button onClick={() => setAsk(null)}>Keep</button></div>}</div>)}
+            {ask === p.id && <div class="row wrap"><span>{p.name} loses access. Their colonies, ships, reports and alliance stay with the seat, for whoever you invite next.</span><button class="primary" onClick={() => void remove(p.id)}>Yes, remove {p.name}</button><button onClick={() => setAsk(null)}>Keep</button></div>}</div>)}
         </section>
         <section class="stack">
           <h3>Sound</h3>
@@ -69,8 +69,9 @@ function Relays() {
 function Friends() {
   const [data, setData] = useState<Invites | null>(null);
   const [made, setMade] = useState<{ url: string; who: string } | null>(null);
-  const load = () => get<Invites>(worldPath('/invites')).then(setData).catch((e) => toast(e.message, 'bad'));
-  useEffect(() => { void load(); }, []);
+  const load = () => get<Invites>(worldPath('/invites')).then(setData).catch(() => {});
+  const version = view.value!.version; // a friend who joins or leaves changes the world
+  useEffect(() => { void load(); }, [version]);
   const invite = async (seat?: { id: string; name: string }) => {
     try {
       const r = await post<{ path: string }>(worldPath('/invites'), { seatId: seat?.id ?? null, maxUses: 1, hours: 72 });

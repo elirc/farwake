@@ -32,7 +32,7 @@ function Composer({ d }: { d: OrderDraft }) {
   const start = useMemo(() => sensible(target), []);
   const [mission, setMission] = useState<Mission>(d.mission ?? start.mission);
   const [side, setSide] = useState<Side>(d.side ?? start.side);
-  const [fleet, setFleet] = useState<Counts>((): Counts => (mission === 'scout' && origin?.colony?.garrison.scout ? { scout: 1 } : {}));
+  const [fleet, setFleet] = useState<Counts>((): Counts => (d.ships ? Object.fromEntries(Object.entries(d.ships).map(([k, n]) => [k, Math.min(n, origin?.colony?.garrison[k] ?? 0)])) : mission === 'scout' && origin?.colony?.garrison.scout ? { scout: 1 } : {}));
   const [cargo, setCargo] = useState({ alloy: 0, propellant: 0 });
   const [res, setRes] = useState<{ key: string; q?: Quote; error?: ApiError } | null>(null);
   const [route, setRoute] = useState<{ laneKey: string; path: string[]; key: string; fuel: number; travel: number } | null>(null);
@@ -49,12 +49,13 @@ function Composer({ d }: { d: OrderDraft }) {
   const seq = useRef(0);
   useEffect(() => {
     const n = ++seq.current;
+    if (busy) return; // the ships in this order are leaving
     if (lacks || !origin) { setRes(null); return; }
     const timer = setTimeout(() => {
       post<Quote>(worldPath('/quote'), body).then((q) => { if (n === seq.current) setRes({ key, q }); }, (error) => { if (n === seq.current) setRes({ key, error }); });
     }, res?.key === key ? 0 : 160);
     return () => clearTimeout(timer);
-  }, [key, v.version, v.orbit.laneKey, beat]);
+  }, [key, v.version, v.orbit.laneKey, beat, busy]);
   const fresh = res?.key === key, q = res?.q;
 
   // The route the player has actually seen. When the rings turn it is quoted again, and only a different trip needs a new yes.
@@ -88,8 +89,7 @@ function Composer({ d }: { d: OrderDraft }) {
   const launch = async () => {
     setBusy(true);
     const out = await order('fleet.launch', { ...body, laneKey: route!.laneKey });
-    setBusy(false);
-    if (out.ok) close();
+    if (out.ok) close(); else setBusy(false);
   };
 
   const travel = q ? q.arriveMs - q.departMs : 0, arrive = t + travel, future = forecastAt.value, speed = snapshot.value!.speed;

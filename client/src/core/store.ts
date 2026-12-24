@@ -1,7 +1,7 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel, type HubConnection } from '@microsoft/signalr';
 import { computed, signal } from '@preact/signals';
 import { ApiError, get, post } from './api';
-import type { CommandResult, Mission, PlayerView, Rules, Side, Site, Snapshot, View } from './types';
+import type { CommandResult, Counts, Mission, PlayerView, Rules, Side, Site, Snapshot, View } from './types';
 
 // ---- Session and world ----
 export const user = signal<string | null | undefined>(undefined);
@@ -32,7 +32,7 @@ export function wallOf(worldMs: number): Date {
 
 // ---- What the player is looking at ----
 export type Drawer = 'empire' | 'arrivals' | 'reports' | 'alliance' | 'world' | 'help' | null;
-export interface OrderDraft { originId?: string; targetId: string; mission?: Mission; side?: Side; sosId?: string }
+export interface OrderDraft { originId?: string; targetId: string; mission?: Mission; side?: Side; sosId?: string; ships?: Counts }
 export const selected = signal<string | null>(null);
 export const drawer = signal<Drawer>(null);
 export const draft = signal<OrderDraft | null>(null);
@@ -82,7 +82,7 @@ export function refresh(): Promise<void> {
         if (!active) activeColony.value = next.view.sites.find((s) => s.access === 'own' && s.id === next.view.me.homeId)?.id ?? next.view.sites.find((s) => s.access === 'own')?.id ?? null;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) { user.value = null; return; }
-        if (e instanceof ApiError && e.status === 404) { toast(e.message, 'bad'); leaveWorld(); return; }
+        if (e instanceof ApiError && e.status === 404) { leaveWorld(); shutOut.value = id; return; }
         link.value = 'lost';
         return;
       }
@@ -90,6 +90,9 @@ export function refresh(): Promise<void> {
   })().finally(() => { loading = null; });
   return loading;
 }
+
+/** The world this person was looking at when it stopped being theirs to see. App takes them back to their list. */
+export const shutOut = signal<string | null>(null);
 
 let hub: HubConnection | null = null;
 /** A connection is only live once the server has agreed to send this world's changes over it. */
