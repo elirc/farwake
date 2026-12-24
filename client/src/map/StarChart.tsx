@@ -157,7 +157,7 @@ export function StarChart() {
         <svg class="sheet over" aria-hidden="true"><g class="fleets live">{moving.map((f) => <FleetMark key={f.id} fleet={f} />)}{v.threats.map((t) => <ThreatMark key={t.fleetId} threat={t} />)}</g></svg>
         <svg class="sheet over" role="group" aria-label="Orbital chart. Arrow keys move between moons, Enter opens one, plus and minus zoom, Home returns to your colony.">
           {v.sites.map((s) => (
-            <g key={s.id} data-m={s.id} data-hit="1" data-site={s.id} class="hit" role="button" tabIndex={s.id === stop ? 0 : -1} aria-pressed={selected.value === s.id}
+            <g key={s.id} data-m={s.id} data-hit="1" data-site={s.id} class="hit" role="button" tabindex={s.id === stop ? 0 : -1} aria-pressed={selected.value === s.id}
               aria-label={spoken(s, hops.get(s.id), activeColony.value)} onClick={() => select(s.id)} onKeyDown={(e) => onKey(e, s.id)} onFocus={() => setFocus(s.id)}><circle r="23" /></g>
           ))}
         </svg>

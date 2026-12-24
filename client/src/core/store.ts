@@ -77,7 +77,7 @@ export function refresh(): Promise<void> {
         receivedAt = performance.now();
         snapshot.value = next;
         now.value = worldNow();
-        if (link.value !== 'live' && hub?.state === HubConnectionState.Connected) link.value = 'live';
+        if (link.value !== 'live' && subscribed && hub?.state === HubConnectionState.Connected) link.value = 'live';
         const active = activeColony.value && next.view.sites.find((s) => s.id === activeColony.value)?.access === 'own';
         if (!active) activeColony.value = next.view.sites.find((s) => s.access === 'own' && s.id === next.view.me.homeId)?.id ?? next.view.sites.find((s) => s.access === 'own')?.id ?? null;
       } catch (e) {
@@ -92,6 +92,8 @@ export function refresh(): Promise<void> {
 }
 
 let hub: HubConnection | null = null;
+/** A connection is only live once the server has agreed to send this world's changes over it. */
+let subscribed = false;
 export async function enterWorld(id: string) {
   leaveWorld();
   worldId.value = id;
@@ -101,13 +103,19 @@ export async function enterWorld(id: string) {
   const h = new HubConnectionBuilder().withUrl('/hub').configureLogging(LogLevel.None)
     .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (c) => Math.min(15_000, 500 * 2 ** c.previousRetryCount) }).build();
   hub = h;
-  const watch = async () => { await h.invoke('Watch', id); link.value = 'live'; await refresh(); };
+  subscribed = false;
+  const watch = async () => { await h.invoke('Watch', id); if (hub !== h) return; subscribed = true; link.value = 'live'; await refresh(); };
+  const rewatch = async () => {
+    if (hub !== h || h.state !== HubConnectionState.Connected) return; // a dropped line comes back through onreconnected
+    try { await watch(); } catch { if (hub !== h) return; link.value = 'lost'; setTimeout(() => { void rewatch(); }, 3000); }
+  };
   h.on('changed', () => { void refresh(); });
-  h.onreconnecting(() => { link.value = 'lost'; });
-  h.onreconnected(() => { void watch(); });
+  h.onreconnecting(() => { if (hub === h) { subscribed = false; link.value = 'lost'; } });
+  h.onreconnected(() => { void rewatch(); });
   const start = async () => {
     if (hub !== h) return;
-    try { await h.start(); await watch(); } catch { link.value = 'lost'; setTimeout(() => { void start(); }, 3000); }
+    try { await h.start(); } catch { if (hub === h) { link.value = 'lost'; setTimeout(() => { void start(); }, 3000); } return; }
+    await rewatch();
   };
   void start();
 }

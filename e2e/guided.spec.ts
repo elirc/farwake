@@ -53,16 +53,18 @@ for (const [name, viewport] of [['desktop', { width: 1366, height: 820 }], ['pho
       await step(page, 7);
       const claim = (await snapshot(page)).view.fleets.find((f: any) => f.mission === 'conquest');
       await skipTo(page, claim.arriveMs);
-      await expect(heading(page)).toHaveText(/Read the battle/);
+      await expect(heading(page)).toHaveText(/You hold the orbit/, { timeout: 15_000 });
       await closePanes(page);
-      await showMe(page);
-      await step(page, 8);
-      await expect(page.locator('.battle')).toBeVisible();
-      await closePanes(page);
-      const more = (await coach(page).textContent())!.match(/send (\d+) more/)?.[1] ?? '10';
+      const more = (await heading(page).innerText()).match(/Send (\d+) more/)![1];
       await showMe(page);
       await page.locator('input[name="ship-interceptor"]').fill(more);
       await go(page);
+      await step(page, 8);
+      await closePanes(page);
+      await expect(coach(page)).toContainText('read the battle report', { timeout: 15_000 });
+      await showMe(page);
+      await expect(page.locator('.battle')).toBeVisible();
+      await closePanes(page);
       const ends = siteOf(await snapshot(page), claim.targetId).occupation.endsMs;
       // The rival's relief really comes. Watch it land before going on to the end.
       await expect.poll(async () => { const v = (await snapshot(page)).view; await skipTo(page, Math.min(ends, v.nowMs + 15 * MIN)); return v.threats.some((t: any) => t.targetId === claim.targetId); }, { timeout: 60_000 }).toBe(true);

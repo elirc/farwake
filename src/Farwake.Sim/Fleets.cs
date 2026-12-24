@@ -310,7 +310,7 @@ public sealed partial class Simulation
         var intel = Photograph(target);
         S.Players[f.OwnerId].Intel[target.Id] = intel;
         var report = AddReport("scout", target.Id, [f.OwnerId], $"Scouted {target.Name}", intel);
-        Tell(f.OwnerId, "scout", $"Scouts photographed {target.Name}: holding power {intel.Guard}.", target.Id, report);
+        Tell(f.OwnerId, "scout", $"Scouts photographed {target.Name}: guard {intel.Guard}.", target.Id, report);
         SendHome(f);
     }
 

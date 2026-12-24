@@ -161,7 +161,7 @@ function Composer({ d }: { d: OrderDraft }) {
                 <dt>Lands</dt><dd><b>{clockTime(arrive)}</b> {utcToo(arrive) && <span class="mono">/ {utcToo(arrive)}</span>}{speed !== 1 && <small>{snapshot.value!.paused ? 'the sandbox is paused' : `about ${span(travel / speed)} of real time at ${speed}× speed`}</small>}</dd>
                 {q.homeMs != null && <><dt>Home again</dt><dd>{clockTime(q.homeMs - q.departMs + t)} {utcToo(q.homeMs) && <span class="mono">/ {utcToo(q.homeMs - q.departMs + t)}</span>}</dd></>}
                 <dt>Fuel</dt><dd><b>{num(q.fuel)}</b> of {num(origin.colony!.propellant)} propellant<small>paid once, covers the way home</small></dd>
-                <dt>Lanes hold for</dt><dd>{span(q.nextTurnMs - t)}</dd>
+                <dt>Next turn</dt><dd>in {span(q.nextTurnMs - t)}<small>then distances change; a fleet already flying keeps its route</small></dd>
               </dl>
             </section>
             <Opposition target={target} mission={mission} side={side} q={q} ships={chosenShips} arrive={arrive} />

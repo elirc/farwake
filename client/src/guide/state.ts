@@ -1,11 +1,11 @@
 // What the coach knows. Every step is judged from the player's own snapshot, so an order that was refused never counts as done.
 import { signal } from '@preact/signals';
-import { num, playerName, span } from '../core/format';
+import { localTime, num, playerName, span } from '../core/format';
 import { compose, draft, drawer, forecastAt, now, openReport, order, rules, select, selected, sites, view } from '../core/store';
 import type { Counts, Fleet, Site, View } from '../core/types';
 import { hopsFrom, ringNames, turnsBetween } from '../map/orbit';
 import { scrubbing } from '../map/state';
-import { heads } from '../war/reports';
+import { heads, reload } from '../war/reports';
 
 export const FINISHED = 99;
 const HOUR = 3_600_000;
@@ -38,6 +38,14 @@ const present = () => { forecastAt.value = null; scrubbing.value = false; draft.
 const open = (id: string) => { present(); openReport.value = null; drawer.value = null; select(id); };
 
 const reportFor = (id: string, kind: string) => heads.value?.find((r) => r.siteId === id && r.kind === kind)?.id;
+/** The list of reports may lag behind the news by some seconds. Fetch it and open the report when it comes, unless the player has moved on. */
+function openWhenHere(id: string, kind: string) {
+  const found = () => { const r = reportFor(id, kind); if (r) openReport.value = r; return !!r; };
+  if (found()) return;
+  reload();
+  let tries = 0;
+  const timer = setInterval(() => { if (selected.value !== id || draft.value || found() || ++tries > 25) clearInterval(timer); }, 200);
+}
 const showing = (id: string, kind: string) => { const r = reportFor(id, kind); return !!r && openReport.value === r; };
 
 /** The next turn of the rings that brings somewhere useful much closer to a colony. */
@@ -80,6 +88,9 @@ const fill = (c: Counts) => {
 /** The world in which this player has looked past the conjunction. Looking is one thing and coming back to the present another. */
 let lookedIn = '';
 
+/** The occupation whose battle report has been opened. */
+let readFight = '';
+
 /** What was already in the captured colony's yard, so that a queue left behind by the last owner is not mistaken for the player's order. */
 const inherited = signal<{ key: string; ids: string[] } | null>(null);
 const orderedHere = (s: Site, v: View) => {
@@ -112,19 +123,27 @@ export function lesson(targetId: string): Step[] {
   const repelled = !!occ && !!heads.value?.some((r) => r.siteId === targetId && r.kind === 'battle' && r.atMs > occ.startedMs);
   const strong = (occ?.guard ?? 0) >= 220 || (repelled && !threat);
   const spare = Math.max(0, Math.min((port.interceptor ?? 0) - 6, Math.ceil((250 - (occ?.guard ?? 0)) / r.ships.interceptor.guard)));
+  const weak = !!occ && !strong && !help && spare > 0, unread = !!occ && !!reportFor(targetId, 'battle') && !repelled && readFight !== `${targetId}/${occ.startedMs}`;
+  if (occ && showing(targetId, 'battle')) readFight = `${targetId}/${occ.startedMs}`;
+  const coming = threat ? `Unknown ships land there in ${span(threat.arriveMs - t)}.${weak ? ' Reinforce now.' : ''}` : undefined;
+  const reinforce = () => { present(); select(targetId); compose({ originId: home.id, targetId, mission: 'reinforce', side: 'occupier' }); };
+  const reinforcing = composing(targetId) ? fill({ interceptor: Math.max(1, spare) }) : selected.value === targetId ? ['[data-action="send"]'] : [on(targetId)];
+  // A photograph goes stale: after a battle there, or while somebody reads for a few minutes in a fast world.
+  const lastFight = heads.value?.find((x) => x.siteId === targetId && x.kind === 'battle'), look = scout;
+  const stale = !!intel && (look || !!port.scout) && t - intel.atMs > (lastFight && lastFight.atMs > intel.atMs ? 0 : 6 * HOUR);
   const next = own ? v.sites.filter((s) => s.access === 'none' && s.kind === 'settlement').sort((a, b) => hopsFrom(targetId, t).get(a.id)! - hopsFrom(targetId, t).get(b.id)!)[0] : undefined;
   const ready = Object.keys(target.colony?.garrison ?? {}).length > 0;
 
   return [
     { title: `Open your home, ${home.name}`, why: 'Everything starts from a colony. It makes alloy and propellant, builds ships and launches them.',
       done: selected.value === home.id || working(home) || !!scout || !!intel, show: () => open(home.id), point: [on(home.id)] },
-    { title: 'Put something in a queue', why: 'Raise a structure or order a ship. A store that fills up throws away everything after that, so never leave a colony idle.',
+    { title: 'Put something in a queue', why: 'Raise the mine, or any other structure. A store that fills up throws away everything after that, so never leave a colony idle.',
       done: mine(v).some(working) || sum(home.colony?.levels) > 24, show: () => { open(home.id); reveal('[data-build]:not(:disabled)'); }, point: selected.value === home.id ? ['[data-build]:not(:disabled)'] : [on(home.id)] },
     { title: `Send one scout to ${target.name}`, why: `${foe} holds it, two hops along your own ring. A photograph shows how many ships defend it. Attacking blind is how fleets are lost.`,
       done: !!scout || !!intel || taken, show: () => { present(); select(targetId); compose({ originId: home.id, targetId, mission: 'scout' }); },
       point: composing(targetId) ? GO : selected.value === targetId ? ['[data-action="send"]'] : [on(targetId)] },
-    { title: intel ? 'Read what the scout saw' : 'The scout is on its way', why: intel ? 'The figure that matters is holding power. Your strike has to beat it, and beat it well.' : scout ? `It lands in ${span(scout.arriveMs - t)}. At this speed a minute of the world is a second of yours.` : 'It has not reported yet.',
-      done: taken || (!!intel && (selected.value === targetId && !draft.value && t - intel.atMs > 12 * 60_000 || showing(targetId, 'scout'))), show: intel ? () => { const id = reportFor(targetId, 'scout'); open(targetId); if (id) openReport.value = id; } : undefined, point: intel ? [on(targetId)] : [] },
+    { title: intel ? 'Read what the scout saw' : 'The scout is on its way', why: intel ? 'The figure that matters is guard. Your strike has to beat it, and beat it well.' : scout ? `It lands in ${span(scout.arriveMs - t)}. At this speed a minute of the world is a second of yours.` : 'It has not reported yet.',
+      done: taken || (!!intel && (selected.value === targetId && !draft.value && t - intel.atMs > 12 * 60_000 || showing(targetId, 'scout'))), show: intel ? () => { open(targetId); openWhenHere(targetId, 'scout'); } : undefined, point: intel ? [on(targetId)] : [] },
     near
       ? looking
       ? { title: `Now ${near.site.name} is ${hopText(near.after)} away`, why: 'That is a conjunction. A fleet that leaves after the turn has far less to fly, and so has anyone coming the other way. Orders always leave now, so come back to the present.',
@@ -132,22 +151,26 @@ export function lesson(targetId: string): Step[] {
       : { title: `Look ahead ${rough(near.at - t)}`, why: `The rings turn at different speeds. ${near.site.name} is ${hopText(near.before)} from home now and ${hopText(near.after)} once the ${near.rings.map((x) => ringNames[x].toLowerCase()).join(' and ')} ring turns. Sometimes waiting is the faster way.`,
         done: taken || !!strike || looked, show: () => { present(); select(near.site.id); scrubbing.value = true; forecastAt.value = near.at + 60_000; }, point: scrubbing.value ? ['.dock-range input'] : ['.fw-tools button:last-child'] }
       : { title: 'Look ahead', why: 'The rings turn at different speeds, so distances change through the day.', done: true },
-    { title: intel ? `Take ${target.name}: send ${list(fleet)}` : `Take ${target.name}`,
-      why: `${intel ? `That is ${num(Object.entries(fleet).reduce((n, [k, x]) => n + r.ships[k].strike * x, 0))} strike against the ${num(intel.guard)} you photographed. ` : ''}Win by a wide margin: a lone anchor does not survive a close fight, and without the anchor there is no claim.`,
+    stale && !strike && !taken
+      ? { title: look ? `The new photograph lands in ${span(look.arriveMs - t)}` : `Photograph ${target.name} again`, why: `The last one is ${rough(t - intel!.atMs)} old${lastFight && lastFight.atMs > intel!.atMs ? ', and there has been a battle since' : ''}. What defends it now may be quite different, and a scout costs almost nothing.`,
+        done: false, show: look ? undefined : () => { present(); select(targetId); compose({ originId: home.id, targetId, mission: 'scout' }); }, point: look ? [] : composing(targetId) ? GO : selected.value === targetId ? ['[data-action="send"]'] : [on(targetId)] }
+      : { title: intel ? `Take ${target.name}: send ${list(fleet)}` : `Take ${target.name}`,
+      why: `${intel ? `That is ${num(Object.entries(fleet).reduce((n, [k, x]) => n + r.ships[k].strike * x, 0))} strike against the ${num(intel.guard)} guard you photographed. ` : ''}Win by a wide margin: a lone anchor does not survive a close fight, and without the anchor there is no claim.`,
       alert: forecastAt.value != null ? 'The chart shows the future. Orders always leave now.' : short ? `${home.name} is short of ships for this. Order more ${port.anchor ? 'raiders' : 'raiders and an anchor'} first.` : undefined,
       done: taken || !!strike, show: () => { present(); select(targetId); compose({ originId: home.id, targetId, mission: 'conquest' }); },
       point: composing(targetId) ? fill(fleet) : selected.value === targetId ? ['[data-action="send"]'] : [on(targetId)] },
-    { title: occ ? 'Read the battle report' : strike ? `Your fleet lands in ${span(strike.arriveMs - t)}` : 'Waiting for the battle', why: occ ? 'You won the orbit, not yet the colony. The report shows every number in the sum, and what it cost you.' : 'Strike meets guard once. The loser loses everything there. The winner loses little if the margin was wide.',
-      done: own || (!!occ && (showing(targetId, 'battle') || t - occ.startedMs > 20 * 60_000 || !!help)), show: occ && reportFor(targetId, 'battle') ? () => { present(); openReport.value = reportFor(targetId, 'battle')!; } : undefined, point: [] },
+    { title: occ ? `You hold the orbit. Send ${spare || 'some'} more interceptors now` : strike ? `Your fleet lands in ${span(strike.arriveMs - t)}` : 'Waiting for the battle',
+      why: occ ? `${foe} has another colony${far ? ` ${hopText(far)} away` : ''} and will try to relieve this one within the hour. Interceptors hold best. Once they are on their way there is time to read the report.` : 'Strike meets guard once. The loser loses everything there. The winner loses little if the margin was wide.',
+      alert: coming, done: own || !!occ && (!!help || strong || !spare), show: occ ? reinforce : undefined, point: occ ? reinforcing : [] },
     { title: contested ? `The orbit is contested for ${span(contested - t)}` : occ?.endsMs ? `Hold ${target.name} for ${span(occ.endsMs - t)}` : `Hold ${target.name}`,
       why: contested ? 'Nobody can leave, and one battle decides it when the time is up. Every ship that arrives before then fights.'
+        : unread ? `${help ? `Your interceptors land in ${span(help.arriveMs - t)}. ` : ''}Now read the battle report. It shows every number in the sum, and what it cost you.`
         : help ? `Your interceptors land in ${span(help.arriveMs - t)}. When the clock runs out, everything there is yours.`
         : repelled && !threat ? `The relief came and was beaten off. Guard ${num(occ?.guard ?? 0)} is left in orbit. Use the time: build at home, or open World to move the clock along.`
         : strong ? `Guard ${num(occ!.guard!)} is a strong hold. Nothing more is needed here. Use the time: build at home, or open World to move the clock along.`
-        : `${foe} has another colony${far ? ` ${hopText(far)} away` : ''} and will try to relieve this one within the hour. Interceptors hold best: send ${spare || 'some'} more now.`,
-      alert: threat ? `Unknown ships land there in ${span(threat.arriveMs - t)}.${(occ?.guard ?? 0) < 220 && !help ? ' Reinforce now.' : ''}` : undefined,
-      done: own, show: help || strong && !contested ? () => open(targetId) : () => { present(); select(targetId); compose({ originId: home.id, targetId, mission: 'reinforce', side: 'occupier' }); },
-      point: strong && !contested || help ? [] : composing(targetId) ? fill({ interceptor: Math.max(1, spare) }) : selected.value === targetId ? ['[data-action="send"]'] : [on(targetId)] },
+        : `Guard ${num(occ?.guard ?? 0)} is in orbit. More interceptors would make it safer.`,
+      alert: coming, done: own, show: unread && !(threat && weak) ? () => { present(); openReport.value = reportFor(targetId, 'battle')!; } : weak ? reinforce : () => open(targetId),
+      point: threat && weak ? reinforcing : [] },
     { title: `${target.name} is yours. Open it`, why: 'One anchor was spent on it, and output is halved for a while until the place settles.',
       done: own && selected.value === targetId && !draft.value, show: () => open(targetId), point: [on(targetId)] },
     { title: `${target.name} is yours. Order a ship there`, why: 'The structures, stock and shipyard came with it. A captured shipyard is worth more than loot: from now on you build two hops nearer to everything out here.',
@@ -174,14 +197,14 @@ export function firstEvening(): Step[] {
       show: () => { open(home.id); reveal('[data-build="mine"]'); }, point: selected.value === home.id ? ['[data-build="mine"]:not(:disabled)', '[data-build]:not(:disabled)'] : [on(home.id)] },
     { title: look ? `Scout ${look.name}` : 'Scout a neighbour', why: 'A settlement nearby may be held by only a ship or two. A scout tells you, in a few minutes, for almost nothing.', done: later || !!scouting || !!seen,
       show: look && (() => { present(); select(look.id); compose({ originId: home.id, targetId: look.id, mission: 'scout' }); }), point: draft.value ? GO : look ? [on(look.id)] : [] },
-    { title: seen ? 'Read what the scout saw' : 'The scout is on its way', why: seen ? 'Holding power is what a strike must beat. The photograph keeps its date: by tomorrow it may be wrong.' : scouting && scouting.state === 'outbound' ? `It lands in ${span(scouting.arriveMs - t)}. Meanwhile, look round your colony.` : 'It has not reported yet.',
+    { title: seen ? 'Read what the scout saw' : 'The scout is on its way', why: seen ? 'Guard is what a strike must beat. The photograph keeps its date: by tomorrow it may be wrong.' : scouting && scouting.state === 'outbound' ? `It lands in ${span(scouting.arriveMs - t)}. Meanwhile, look round your colony.` : 'It has not reported yet.',
       done: later || (!!seen && (selected.value === seen.id || showing(seen.id, 'scout'))), show: seen ? () => open(seen.id) : undefined, point: seen ? [on(seen.id)] : [] },
     { title: 'Order an anchor ship', why: `An anchor founds or takes a colony. It costs ${num(r.ships.anchor.alloy)} alloy and ${num(r.ships.anchor.propellant)} propellant, and it is the best thing you can buy tonight.`, done: later || !!anchor || !!making,
       show: () => { open(home.id); reveal('[data-ship="anchor"]'); }, point: selected.value === home.id ? ['[data-ship="anchor"]:not(:disabled)'] : [on(home.id)] },
-    { title: claim ? `Claim ${claim.name}` : 'Claim an outpost', why: anchor ? 'Nobody lives there, so an anchor and two interceptors are plenty.' : making?.dueMs != null ? `Your anchor is ready in ${span(making.dueMs - t)}. You can close the page: the world carries on without you.` : 'Your anchor is still waiting for the slipway.',
+    { title: claim ? `Claim ${claim.name}` : 'Claim an outpost', why: anchor ? 'Nobody lives there, so an anchor and two interceptors are plenty.' : making?.dueMs != null ? `Your anchor is ready at ${localTime(making.dueMs)}, in ${span(making.dueMs - t)}. Close the page until then if you like: the world carries on, and this guide will be here.` : 'Your anchor is still waiting for the slipway.',
       done: later, show: anchor && claim ? () => { present(); select(claim.id); compose({ originId: home.id, targetId: claim.id, mission: 'conquest' }); } : undefined,
       point: !anchor || !claim ? [] : composing(claim.id) ? fill({ anchor: 1, interceptor: 2 }) : [on(claim.id)] },
-    { title: held?.occupation?.endsMs ? `${held.name} is yours in ${span(held.occupation.endsMs - t)}` : going ? `The anchor lands in ${span(going.arriveMs - t)}` : 'Your second colony', why: `An empty outpost needs ${r.occupationMinutes.outpost} minutes in orbit. A settlement needs an hour, a captain's colony four. Then it builds and launches for you.`, done: more,
+    { title: held?.occupation?.endsMs ? `${held.name} is yours in ${span(held.occupation.endsMs - t)}` : going ? `The anchor lands at ${localTime(going.arriveMs)}` : 'Your second colony', why: `An empty outpost needs ${r.occupationMinutes.outpost} minutes in orbit. A settlement needs an hour, a captain's colony four. Then it builds and launches for you.${held?.occupation?.endsMs ? ` Come back at ${localTime(held.occupation.endsMs)}.` : ''}`, done: more,
       show: held ? () => open(held.id) : undefined, point: [] },
   ];
 }

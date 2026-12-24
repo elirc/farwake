@@ -14,17 +14,23 @@ Lead: Claude Opus 5.6 (owner's choice: "use 5.6 to lead, fable to review"). Buil
 - Ships need moorings, and command needs three spire levels each: three-week simulations showed fleets of 25,000 and command that limited nobody (docs/engineering/balance.md).
 - The first ship of each kind always finds a mooring, so a beaten captain can always build the anchor that wins a colony back.
 
+- A fault in one event is set aside and recorded; it can no longer stop a world. The host can require a registration code, empty a seat, and close or reopen a world.
+
 ## Evidence so far
 | Check | Result |
 |---|---|
-| Rules (`./test.sh sim`): 67 quick tests and four simulations of 21 days | pass |
-| Server (`./test.sh server`): 9 tests over real SQLite, with races, double sends, stale routes, restart, failed commit, secrecy | pass |
+| Rules (`./test.sh sim`): 74 quick tests and four simulations of 21 days | pass |
+| Server (`./test.sh server`): 13 tests over real SQLite, with races, double sends, stale routes, restart, failed commit, planted faults, limits, secrecy | pass |
 | Gate 1: two browsers, one world, hard kill and restart | pass |
 | Gate 2: production, scouting, order across a ring turn, raid with replayed arithmetic, expansion, convoy | pass |
 | Gate 3: same orders twice, an ally the only difference, hard kill mid-occupation, one transfer, stale tab refused, launch from the captured colony | pass |
+| Gate 4: reply lost after commit, line dropped and restored, stranger refused | pass |
+| Guided session by following the coach, desktop and phone | pass, about five real minutes of play |
+| Layout: coach covers nothing at four sizes, chart is one tab stop | pass |
+| Backup, kill, restore as the README says | done by hand, works |
 
 ## Outstanding
-Two Fable reviews are running. Then: offline-browser test, fixes, clean install, backup rehearsal, last critique.
+Clean install played by the lead, final Fable critique, fixes, repeat of affected tests.
 
 ## Exact next action
-Read the two reviews, fix what matters, re-run every suite and gate.
+Clone into an empty folder, start with `start.ps1`, look at the first five minutes and the returning view on desktop and phone.

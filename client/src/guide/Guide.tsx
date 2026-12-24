@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { drawer, now, snapshot, view } from '../core/store';
+import { post } from '../core/api';
+import { drawer, now, refresh, snapshot, toast, view, worldPath } from '../core/store';
 import { Icon } from '../ui/bits';
 import { away } from './AwaySummary';
 import { CLAIM, FINISHED, firstEvening, HELD, LESSON, lesson, setStep } from './state';
@@ -37,10 +38,20 @@ function Coach({ target }: { target?: string }) {
     if (at !== saved) void setStep(at);
   }, [at, failed]);
 
+  // Panels, lists and messages keep clear of the coach, whatever its height.
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = card.current, root = document.documentElement;
+    if (!el) return;
+    const watch = new ResizeObserver(() => root.style.setProperty('--coach', `${el.offsetHeight + 6}px`));
+    watch.observe(el);
+    return () => { watch.disconnect(); root.style.removeProperty('--coach'); };
+  }, [at >= steps.length]);
+
   const step = steps[at];
   const paused = snapshot.value!.paused, sandbox = v.sandbox && snapshot.value!.host;
   if (!step) return (
-    <aside class="coach" aria-label="Guide">
+    <aside class="coach done" ref={card} aria-label="Guide">
       <h3>{target ? 'You have played the whole loop' : 'Your second colony is founded'}</h3>
       <p>{target
         ? 'Scout, choose the moment, win with an anchor alive, hold, then launch from what you took. An ordinary world is the same, in real time and with real neighbours.'
@@ -50,7 +61,7 @@ function Coach({ target }: { target?: string }) {
   );
   return (
     <>
-      <aside class={`coach ${folded.value ? 'folded' : ''} ${step.label ? 'back' : ''}`} aria-label="Guide">
+      <aside ref={card} class={`coach ${folded.value ? 'folded' : ''} ${step.label ? 'back' : ''}`} aria-label="Guide">
         <header>
           <span class="mono dim">{at + 1}/{steps.length}</span>
           <h3 aria-live="polite">{step.title}</h3>
@@ -62,7 +73,7 @@ function Coach({ target }: { target?: string }) {
           <p>{step.why}</p>
           <div class="coach-acts">
             {step.show && <button onClick={step.show}>{step.label ?? 'Show me'}</button>}
-            {sandbox && paused && <span class="dim">Time is stopped. Resume it in World.</span>}
+            {sandbox && <button class="quiet" onClick={() => void hold(!paused)}>{paused ? 'Start the clock' : 'Stop the clock while I read'}</button>}
             <button class="quiet" onClick={() => void setStep(FINISHED)}>Skip the guide</button>
           </div>
         </div>
@@ -70,6 +81,10 @@ function Coach({ target }: { target?: string }) {
       {step.point && step.point.length > 0 && <Pointer at={step.point} />}
     </>
   );
+}
+
+async function hold(stop: boolean) {
+  try { await post(worldPath('/clock'), { action: stop ? 'pause' : 'resume' }); await refresh(); } catch (e) { toast((e as Error).message, 'bad'); }
 }
 
 /** A ring drawn round a control, wherever it is. It takes no clicks, and disappears when the control is absent or covered. */

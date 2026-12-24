@@ -5,6 +5,7 @@ import { num, playerName, ships as shipText, shipNames, span, structureNames } f
 import { activeColony, compose, drawer, myColonies, now, rules, select, sites, view } from '../core/store';
 import type { Site } from '../core/types';
 import { SiteGlyph } from '../map/glyphs';
+import { ringNames } from '../map/orbit';
 import { Pane, SiteLink } from '../ui/bits';
 import { StockGlyph } from './glyphs';
 import { SosButton } from '../alliance/AlliancePane';
@@ -67,7 +68,7 @@ function Row({ s, needs }: { s: Site; needs: Need[] }) {
     <li class={active ? 'active' : ''} data-colony={s.id}>
       <button class="who" aria-pressed={active} onClick={() => select(s.id)}>
         <SiteGlyph site={s} size={34} />
-        <span><strong>{s.name}</strong><small class="dim">{s.id}, {rules.value!.traits[s.trait]?.label.toLowerCase()}{active && <span class="sr">, active</span>}</small></span>
+        <span><strong>{s.name}</strong><small class="dim">{ringNames[s.ring]} ring, {rules.value!.traits[s.trait]?.label.toLowerCase()}{active && <span class="sr">, active</span>}</small></span>
       </button>
       <div class="cell stock">
         {levelsOf(c).map((l) => (

@@ -71,7 +71,7 @@ A raid or conquest finding an owner or occupier who is now a friend turns home. 
 spire bonus) and then any contesting relief with what is left. Winning ends that occupation; a raid then loots, a conquest starts its own clock.
 
 ## 7. Battle
-`arriving power = sum(count x strike)`; `holding power = sum(count x guard) x (1 + 5% x spire level)`. The spire bonus applies to the owner's side
+`arriving power = sum(count x strike)`; `guard = sum(count x guard) x (1 + 5% x spire level)`. The spire bonus applies to the owner's side
 holding its own colony, never to occupiers. Everyone on a side fights together.
 - Arriving > holding: arriving wins. Otherwise, ties included, the holder wins.
 - `ratio = loser / winner`. The loser loses every ship. The winner loses `ratio^2` of each ship type, rounded half up over the whole side,

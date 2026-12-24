@@ -8,10 +8,19 @@
 .coach-fold { padding: 0 !important; align-self: start; display: grid; place-items: center; margin: -4px -4px 0 0; }
 .coach-more { display: grid; gap: 9px; } .coach.folded .coach-more { display: none; } .coach-alert { font-weight: 700; }
 .coach-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.game:has(> .pane.left) .coach { left: 456px; width: 300px; }
-/* A report is wider than other panels (war.css). Beside it when there is room, otherwise one line along its foot. */
-@media (min-width: 761px) { .game:has(> .pane.left .report) .coach { left: calc(86px + clamp(372px, 100vw - 480px, 560px)); } }
-@media (min-width: 761px) and (max-width: 1335px) { .game:has(> .pane.left .report) .coach { left: 84px; top: auto; bottom: 84px; } .game:has(> .pane.left .report) .coach-more { display: none; } }
+/* It never lies over a panel or a list. Beside an open panel while there is room; otherwise a strip above it, with the panel moved down by --coach, its height. */
+.game { --lp: 0px; } .game:has(> .pane.left) { --lp: 384px; }
+@media (min-width: 761px) {
+  .game:has(> .pane.left .reports) { --lp: 432px; } .game:has(> .pane.left .report) { --lp: calc(12px + clamp(372px, 100vw - 480px, 560px)); } .game:has(> .pane.left .empire) { --lp: calc(12px + clamp(372px, 100vw - 480px, 620px)); }
+  .game:has(> .pane.left) .coach { left: calc(72px + var(--lp)); width: 300px; }
+  .game:has(.as-list) .coach { width: auto; right: 12px; } .game:has(.as-list):has(> .pane.right) .coach { right: 396px; }
+  .game:has(> .coach) .site-list { top: calc(110px + var(--coach, 0px)); }
+}
+@media (min-width: 761px) and (max-width: 1400px) {
+  .game:has(> .pane.left):has(> .pane.right, .report, .empire, .as-list) .coach { left: 72px; right: auto; top: 60px; width: calc(var(--lp) - 12px); }
+  .game:has(> .coach):has(> .pane.left):has(> .pane.right, .report, .empire, .as-list) .pane.left { top: calc(60px + var(--coach, 0px)); }
+  .game:has(> .coach):has(> .pane.left) .site-list { top: 110px; }
+}
 .coach-ring { position: fixed; z-index: 25; pointer-events: none; border: 3px solid var(--threat); box-shadow: 0 0 0 3px rgb(7 12 30 / .65), inset 0 0 0 2px rgb(7 12 30 / .4); animation: beckon 1.5s ease-in-out infinite; } .coach-ring[hidden] { display: none; }
 @keyframes beckon { 50% { transform: scale(1.07); opacity: .72; } }
 
@@ -29,10 +38,18 @@
 .h-clock { display: grid; grid-template-columns: 1fr 5fr 3fr; } .h-clock span { padding: 5px 8px; border: 1px solid var(--etch); font-size: .88rem; } .h-clock span + span { border-left: 0; } .h-clock .hot { background: rgb(245 168 59 / .16); border-color: var(--threat); }
 
 @media (max-width: 760px) {
-  .coach, .game:has(> .pane.left) .coach { left: 8px; right: 8px; top: 104px; width: auto; gap: 5px; padding: 8px 10px 9px 12px; } .coach p { font-size: .97rem; } .coach h3 { font-size: 1.06rem; }
-  /* With a panel open the tools are hidden, so the slip moves up and says only what to do. */
-  .has-pane .coach, .game:has(> .pane.left) .coach { top: 54px; } .has-pane .coach-more { display: none; } .has-pane .coach-fold { visibility: hidden; }
-  .has-pane .coach.back:not(.folded) .coach-more { display: grid; } .has-pane .coach.back .coach-more > p, .has-pane .coach.back .quiet:not(.coach-fold) { display: none; }
-  .game:has(> .coach) .pane.tall { top: 112px; } .game:has(> .coach > .coach-alert) .pane.tall { top: 134px; }
+  .coach { left: 8px; right: 8px; top: 104px; width: auto; gap: 5px; padding: 8px 10px 9px 12px; } .coach p { font-size: .97rem; } .coach h3 { font-size: 1.06rem; }
+  .coach button { min-height: 44px; } .toasts { top: calc(104px + var(--coach, 0px)); } body:has(.has-pane) .toasts { top: calc(56px + var(--coach, 0px)); }
+  /* With a panel or the list open it says only what to do, and keeps its button. */
+  .has-pane .coach { top: 54px; } .has-pane .fw-tools { visibility: hidden; }
+  .has-pane .coach:not(.done), .game:has(.as-list) .coach:not(.done) { grid-template-columns: 1fr auto; align-items: center; }
+  .has-pane .coach:not(.done) header, .game:has(.as-list) .coach:not(.done) header { grid-template-columns: auto 1fr; } .has-pane .coach:not(.done) h3, .game:has(.as-list) .coach:not(.done) h3 { font-size: 1rem; line-height: 1.2; }
+  .has-pane .coach-fold, .has-pane .coach:not(.done) .coach-more > p, .has-pane .coach:not(.done) .quiet, .game:has(.as-list) .coach-fold, .game:has(.as-list) .coach:not(.done) .coach-more > p, .game:has(.as-list) .coach:not(.done) .quiet { display: none; }
+  .has-pane .coach .coach-more, .game:has(.as-list) .coach .coach-more { display: grid; } .has-pane .coach-alert, .game:has(.as-list) .coach-alert { grid-column: 1 / -1; grid-row: 2; }
+  .game:has(> .coach) .pane.tall { top: calc(54px + var(--coach, 0px)); }
+  .game:has(> .coach) .site-list { top: calc(104px + var(--coach, 0px)); }
+  /* The forecast marks the turns itself, so the strip of coming turns makes room for the chart. */
+  .game:has(.fw-dock) .bottom { display: none; } .fw-dock { bottom: 62px; } .starchart:has(.fw-dock) .fw-zoom { bottom: 268px; } .game .starchart:has(.fw-dock) .site-list { bottom: 232px; }
+  .dock-range input { min-height: 44px; height: 44px; } .dock-track > button, .dock-head button { min-width: 44px; min-height: 44px; } .dock-turns button { min-height: 30px; }
   .away { top: 60px; max-height: calc(100% - 128px); }
 }

@@ -20,6 +20,6 @@ House rules for builders
 | 4 | Rivals, sandboxes, tutorial, away summary, help, long simulations | Opus "scenarios" | done, integrated |
 | 5 | Moorings and dearer command after the long simulations | lead | done |
 | 6 | Gates 1, 2 and 3 in real browsers | lead | pass |
-| 7 | Gate 4: failure and recovery | lead | mostly covered; offline browser check to write |
-| 8 | Review of the whole: rules and server; play | Fable 5.2, two reviewers | running |
-| 9 | Clean install, backup and restore rehearsal, phone and desktop look, final critique | lead, then Fable 5.2 | next |
+| 7 | Gate 4: failure and recovery | lead | pass |
+| 8 | Review of the whole: rules and server; play | Fable 5.2, two reviewers | done; findings fixed and logged |
+| 9 | Clean install, backup and restore rehearsal, phone and desktop look, final critique | lead, then Fable 5.2 | in progress |

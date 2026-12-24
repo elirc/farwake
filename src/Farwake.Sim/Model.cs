@@ -219,7 +219,7 @@ public sealed class Intel
     public SortedDictionary<string, int> Levels { get; set; } = new(StringComparer.Ordinal);
     public int Alloy { get; set; }
     public int Propellant { get; set; }
-    /// <summary>Total holding power then, bonuses included.</summary>
+    /// <summary>Total guard then, bonuses included.</summary>
     public int Guard { get; set; }
 }
 

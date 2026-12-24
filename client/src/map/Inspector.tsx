@@ -121,7 +121,7 @@ function Photograph({ site: s }: { site: Site }) {
       <h3>Photographed {ago(age)}{stale && <span class="threat"> (old)</span>}</h3>
       <p class="dim">By {i.byId === view.value!.me.id ? 'your scouts' : `${playerName(i.byId)}'s scouts`}, <At at={i.atMs} />{i.ownerId !== s.ownerId && `. It belonged to ${playerName(i.ownerId)} then`}</p>
       <div class="insp-ships">{Object.entries(i.ships).filter(([, n]) => n > 0).map(([k, n]) => <span key={k} title={k}><ShipGlyph ship={k} size={20} /> <b class="mono">{n}</b> <small>{k}{n === 1 ? '' : 's'}</small></span>)}{!total(i.ships) && <span>No ships in port</span>}</div>
-      <dl class="insp-dl"><dt>Holding power</dt><dd>{num(i.guard)}</dd><dt>In store</dt><dd>{num(i.alloy)} alloy, {num(i.propellant)} propellant</dd></dl>
+      <dl class="insp-dl"><dt>Guard</dt><dd>{num(i.guard)}</dd><dt>In store</dt><dd>{num(i.alloy)} alloy, {num(i.propellant)} propellant</dd></dl>
       <details><summary>Structures then</summary><dl class="insp-dl">{Object.entries(i.levels).map(([k, n]) => <><dt>{structureNames[k] ?? k}</dt><dd>{n}</dd></>)}</dl></details>
     </section>
   );

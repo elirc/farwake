@@ -38,3 +38,20 @@
 
 Held: four-slot turns over the whole 1,925-hour cycle (725 lane states, six worlds): always connected, symmetric, and forecast as they happen. Single completion, conservation of ships and stock,
 membership and secrecy on every route, idempotency, CSRF and injection.
+
+## Playing as a newcomer (Claude Fable 5.2, fresh, given only the README and the player guide)
+It played the guided sandbox through ten of eleven steps on a desktop and four on a phone, the opening of an ordinary world, parts of Long Frontier, and an invitation into Cinder Crossing. It did not see an SOS or a contested
+orbit between two people; Gates 3 and 4 cover those.
+
+| Objection | Decision |
+|---|---|
+| It lost fifteen ships in the tutorial, because the clock runs while you read and the warning of the relief came after "read the report" | Fixed. Reinforcing comes first and reading second. The coach can stop a sandbox's clock while you read |
+| After a failed claim the coach repeated advice based on an old photograph | Fixed. It asks for a new photograph after a battle there, or after six hours |
+| The coach lay over the reports list, and over filters on a phone; there it lost its button | Fixed, and tested: at four sizes, with every panel, it may overlap nothing and must keep its button |
+| Tab went through the moons one by one | Fixed. The intended single tab stop had never worked: the attribute was misspelt for SVG |
+| "Show me" did nothing when the report list was some seconds behind | Fixed |
+| "Holding power" and "guard" were the same number; "lanes hold for"; site codes in the empire list; "order a ship" with every mooring taken | Fixed |
+| An ordinary world has little to do after three minutes | Partly. It is meant to be left. The coach now says at what time to come back and for what |
+| Small touch targets on a phone | Slider, arrows and coach buttons are 44 px. The marks for ring turns stay small; the arrows beside them do the same |
+| A refused quote shows as a 400 in the browser console | Not changed. The player sees the reason in the composer |
+| The away summary hides the coach until dismissed | Not changed. One thing at a time |
