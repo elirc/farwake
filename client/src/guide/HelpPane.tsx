@@ -82,28 +82,28 @@ export function HelpPane() {
   );
 }
 
-/** The same two moons before and after a turn of the outer ring: five hops round by the bridge, then one straight across it. */
+/** Drawn with moons closer together than they are, so that both pictures fit. The same two moons before and after a turn of the outer ring: five hops round by the bridge, then one straight across it. */
 function Conjunction() {
-  const at = (slot: number, radius: number, cx: number): [number, number] => { const a = ((slot - 2.5) / 20) * 2 * Math.PI; return [cx + Math.sin(a) * radius, 236 - Math.cos(a) * radius]; };
+  const at = (slot: number, radius: number, cx: number): [number, number] => { const a = ((slot - 2.5) * 8 * Math.PI) / 180; return [cx + Math.sin(a) * radius, 236 - Math.cos(a) * radius]; };
   const arc = (from: number, to: number, radius: number, cx: number) => { const [x, y] = at(from, radius, cx), [u, w] = at(to, radius, cx); return `M${x} ${y}A${radius} ${radius} 0 0 1 ${u} ${w}`; };
   const half = (cx: number, home: number, title: string, note: string) => {
     const [bx, by] = at(5, 150, cx), [ox, oy] = at(5, 196, cx), [hx, hy] = at(home, 150, cx), [gx, gy] = at(5, 196, cx);
     return (
       <g>
         <text x={cx} y="14" text-anchor="middle">{title}</text>
-        <path class="h-ring" d={arc(0, 5.6, 150, cx)} /><path class="h-ring" d={arc(0, 5.6, 196, cx)} />
+        <path class="h-ring" d={arc(-0.2, 5.4, 150, cx)} /><path class="h-ring" d={arc(-0.2, 5.4, 196, cx)} />
         <path class="h-bridge" d={`M${bx} ${by}L${ox} ${oy}`} />
         <path class="h-route" d={`${home < 5 ? arc(home, 5, 150, cx) : `M${bx} ${by}`}L${ox} ${oy}`} />
         {[1, 2, 3, 4, 5].map((n) => { const [x, y] = at(n, 150, cx); return <circle key={n} class="h-moon" cx={x} cy={y} r="4.5" />; })}
         {[1, 2, 3, 4].map((n) => { const [x, y] = at(n, 196, cx); return <circle key={n} class="h-moon" cx={x} cy={y} r="4.5" />; })}
         <circle class="h-home" cx={hx} cy={hy} r="7" /><circle class="h-goal" cx={gx} cy={gy} r="7" />
-        <text x={cx} y="138" text-anchor="middle">{note}</text>
+        <text x={cx} y="122" text-anchor="middle">{note}</text>
       </g>
     );
   };
   return (
     <figure>
-      <svg viewBox="0 0 340 146" role="img" aria-label="Before the turn your moon is four moons short of the bridge, five hops from the target. After the turn it stands at the bridge, one hop away.">
+      <svg viewBox="0 0 340 130" role="img" aria-label="Before the turn your moon is four moons short of the bridge, five hops from the target. After the turn it stands at the bridge, one hop away.">
         {half(84, 1, 'Before the turn', '5 hops')}{half(256, 5, 'After the turn', '1 hop')}
       </svg>
       <figcaption>Your moon is pale, the target red. The heavy line is a bridge, which never moves.</figcaption>

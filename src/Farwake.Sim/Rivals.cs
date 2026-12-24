@@ -177,7 +177,7 @@ public sealed partial class Simulation
         private bool Order(string type, object payload) => sim.Execute(me.Id, type, JsonSerializer.SerializeToElement(payload, SimJson.Options)).Ok;
         private bool Launch(Site from, Site to, Mission mission, Dictionary<string, int> ships, Side side = Side.Owner)
         {
-            // Asked first because a refusal costs far more time than an answer, and a realm short of fuel would collect dozens at every turn.
+            // Asked first because a refusal is an exception and costs far more time than an answer.
             var perHop = ships.Sum(x => b.Ships[x.Key].FuelPerHop * x.Value) * (100 + sim.TraitOf(from).FuelPercent) / 100;
             if (Stock(from).Propellant * 100L < (long)perHop * Hops(from, to) * (100 + b.FuelPercentPerExtraColony * Math.Max(0, mine.Count - b.FreeColonies))) return false;
             if (!Order("fleet.launch", new { originId = from.Id, targetId = to.Id, mission, side, ships, laneKey = Orbits.LaneKey(sim.S, Now) })) return false;

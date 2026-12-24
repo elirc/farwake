@@ -126,9 +126,12 @@ function history(notices: Notice[]) {
     for (const n of notices) if (kinds.includes(n.kind)) by.set(n.siteId ?? '', [...(by.get(n.siteId ?? '') ?? []), n]);
     return [...by].map(([id, list]) => ({ key: `${kinds[0]}${id}`, text: list.length === 1 ? list[0].text : say(list, siteName(id)), at: Math.max(...list.map((n) => n.atMs)), siteId: id || undefined, reportId: list.length === 1 ? list[0].reportId : undefined }));
   };
+  // The notice says "they arrive in 15 minutes", which is no longer true. Told afresh, in the past.
+  const sightings = collapse(['threat'], (l, p) => `${l.length} unknown fleets were sighted heading for ${p}`)
+    .map((l) => ({ ...l, text: /^\d/.test(l.text) ? l.text : `Unknown ships were sighted heading for ${siteName(l.siteId ?? '')}` }));
   // The same battle can be told twice, once as a battle and once as an occupation. The report link is on the first.
   add('Territory', notices.filter((n) => TERRITORY.includes(n.kind)).map(as));
-  add('Battles and scares', [...notices.filter((n) => WAR.includes(n.kind) && n.kind !== 'threat').map(as), ...collapse(['threat'], (l, p) => `${l.length} unknown fleets were sighted heading for ${p}`)]);
+  add('Battles and scares', [...notices.filter((n) => WAR.includes(n.kind) && n.kind !== 'threat').map(as), ...sightings]);
   add('Finished and landed', [
     ...collapse(['built'], (l, p) => `${count(l.length, 'structure')} finished at ${p}: ${join([...new Set(l.map((n) => n.text.match(/^(.+? level \d+)/)?.[1] ?? '').filter(Boolean))].slice(0, 4))}`),
     ...collapse(['ships'], (l, p) => `${count(l.length, 'ship order')} finished at ${p}`),

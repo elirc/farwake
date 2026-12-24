@@ -1,0 +1,38 @@
+/* The coach is a slip of paper laid on the atlas: one step at a time, clear of the zoom controls, the panels and the launch button. */
+.coach { position: absolute; left: 72px; top: 110px; width: 328px; z-index: 7; display: grid; gap: 7px; padding: 10px 12px 11px 14px; background: #efe5cb; color: #1b2340; border: 1px solid #4d4329; border-radius: 4px; box-shadow: 0 8px 26px rgb(0 0 0 / .45); animation: drop .2s ease-out; }
+.coach .dim { color: #575b73; } .coach .threat { color: #8a3b00; } .coach p { line-height: 1.34; }
+.coach header { display: grid; grid-template-columns: auto 1fr 34px; gap: 9px; align-items: baseline; } .coach h3 { font-size: 1.14rem; }
+.coach button { color: #1b2340; background: #dccfac; border-color: #7d7355; min-height: 36px; padding: 6px 13px; } .coach button:hover:not(:disabled) { background: #cdbf9b; border-color: #4d4329; }
+.coach button.primary { background: #1b2340; border-color: #1b2340; color: #f3ead3; } .coach button.primary:hover:not(:disabled) { background: #2a3a66; }
+.coach button.quiet { background: none; border-color: transparent; color: #474c66; } .coach button.quiet:hover:not(:disabled) { background: #dccfac; }
+.coach-fold { padding: 0 !important; align-self: start; display: grid; place-items: center; margin: -4px -4px 0 0; }
+.coach-more { display: grid; gap: 9px; } .coach.folded .coach-more { display: none; } .coach-alert { font-weight: 700; }
+.coach-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.game:has(> .pane.left) .coach { left: 456px; width: 300px; }
+/* A report is wider than other panels (war.css). Beside it when there is room, otherwise one line along its foot. */
+@media (min-width: 761px) { .game:has(> .pane.left .report) .coach { left: calc(86px + clamp(372px, 100vw - 480px, 560px)); } }
+@media (min-width: 761px) and (max-width: 1335px) { .game:has(> .pane.left .report) .coach { left: 84px; top: auto; bottom: 84px; } .game:has(> .pane.left .report) .coach-more { display: none; } }
+.coach-ring { position: fixed; z-index: 25; pointer-events: none; border: 3px solid var(--threat); box-shadow: 0 0 0 3px rgb(7 12 30 / .65), inset 0 0 0 2px rgb(7 12 30 / .4); animation: beckon 1.5s ease-in-out infinite; } .coach-ring[hidden] { display: none; }
+@keyframes beckon { 50% { transform: scale(1.07); opacity: .72; } }
+
+/* While you were away */
+.away { position: absolute; z-index: 9; left: 50%; top: 84px; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); max-height: calc(100% - 178px); display: flex; flex-direction: column; background: rgb(12 20 46 / .98); border: 1px solid var(--etch); border-radius: 8px; box-shadow: 0 20px 70px rgb(0 0 0 / .6); }
+.away > header { padding: 14px 18px 10px; border-bottom: 1px solid var(--etch-dim); } .away > .body { overflow: auto; padding: 12px 18px 16px; display: grid; gap: 16px; } .away > footer { padding: 10px 18px; border-top: 1px solid var(--etch-dim); display: flex; justify-content: flex-end; gap: 8px; }
+.away ul { list-style: none; margin: 5px 0 0; padding: 0; } .away li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--etch-dim); } .away li:first-child { border-top: 0; } .away li time { color: var(--paper-3); white-space: nowrap; }
+.away .urgent h3 { color: var(--threat); } .away .urgent li time { color: var(--threat); }
+.away-tab { position: absolute; z-index: 7; left: 50%; top: 62px; transform: translateX(-50%); border-color: var(--threat); background: var(--ink-3); }
+
+/* The written guide */
+.help { display: grid; gap: 20px; } .help section { display: grid; gap: 7px; } .help h3 { font-size: 1.2rem; } .help ol, .help ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; } .help figure { margin: 4px 0; } .help figcaption { color: var(--paper-2); font-size: .94rem; }
+.help nav { display: flex; flex-wrap: wrap; gap: 4px 14px; } .help svg { display: block; width: 100%; height: auto; } .help svg text { font: 500 12px var(--text); fill: var(--paper-2); } .help dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; } .help dt { font-weight: 700; } .help dd { margin: 0; }
+.h-ring { fill: none; stroke: var(--etch); stroke-width: 1.2; } .h-moon { fill: var(--ink-3); stroke: var(--neutral); stroke-width: 1.5; } .h-home { fill: var(--own); stroke: var(--own); } .h-goal { fill: var(--foe); stroke: var(--foe); } .h-bridge { stroke: var(--paper-2); stroke-width: 4; } .h-route { fill: none; stroke: var(--threat); stroke-width: 3; stroke-dasharray: 1 6; stroke-linecap: round; }
+.h-clock { display: grid; grid-template-columns: 1fr 5fr 3fr; } .h-clock span { padding: 5px 8px; border: 1px solid var(--etch); font-size: .88rem; } .h-clock span + span { border-left: 0; } .h-clock .hot { background: rgb(245 168 59 / .16); border-color: var(--threat); }
+
+@media (max-width: 760px) {
+  .coach, .game:has(> .pane.left) .coach { left: 8px; right: 8px; top: 104px; width: auto; gap: 5px; padding: 8px 10px 9px 12px; } .coach p { font-size: .97rem; } .coach h3 { font-size: 1.06rem; }
+  /* With a panel open the tools are hidden, so the slip moves up and says only what to do. */
+  .has-pane .coach, .game:has(> .pane.left) .coach { top: 54px; } .has-pane .coach-more { display: none; } .has-pane .coach-fold { visibility: hidden; }
+  .has-pane .coach.back:not(.folded) .coach-more { display: grid; } .has-pane .coach.back .coach-more > p, .has-pane .coach.back .quiet:not(.coach-fold) { display: none; }
+  .game:has(> .coach) .pane.tall { top: 112px; } .game:has(> .coach > .coach-alert) .pane.tall { top: 134px; }
+  .away { top: 60px; max-height: calc(100% - 128px); }
+}

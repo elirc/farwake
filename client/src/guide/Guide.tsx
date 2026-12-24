@@ -50,7 +50,7 @@ function Coach({ target }: { target?: string }) {
   );
   return (
     <>
-      <aside class={`coach ${folded.value ? 'folded' : ''}`} aria-label="Guide">
+      <aside class={`coach ${folded.value ? 'folded' : ''} ${step.label ? 'back' : ''}`} aria-label="Guide">
         <header>
           <span class="mono dim">{at + 1}/{steps.length}</span>
           <h3 aria-live="polite">{step.title}</h3>

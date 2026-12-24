@@ -13,12 +13,12 @@ costs more than most events. `FARWAKE_CHECK_ALL=1` checks after every one.
 * Nobody runs away with a world in the first week: the largest holding on day 7 was 23 to 28% of the 60 sites.
 * Colonies do change hands: 73 to 101 captures a run, 19 to 47 of them from one captain to another.
 * No deadlock. Every captain was still giving hundreds of orders in the last three days, including those beaten down to three colonies.
-* No colony sat full with empty queues for longer than 8 hours, and that was the scripted person's, overnight.
+* No colony sat full with empty queues for longer than 8 hours, and that was in the run with the scripted person.
 * The state stays under 100 KB and fewer than 100 events are ever scheduled.
 * Fuel bites. By day 7 a realm of 12 pays 172% for every launch.
-* **Command capacity hardly bites.** Rivals were held back by it on 1% of thinks or fewer, mostly in the first two days. Each captured colony brings its own spire, so
+* **Command capacity hardly bites.** Rivals were held back by it on 1% of thinks or fewer. Each captured colony brings its own spire, so
   capacity grows with conquest. A bound that matters later would need a rule change, not a number.
-* **Fleets grow without limit.** Ships have no upkeep, and structures reach level 10 in about two weeks, after which all output becomes ships: 10,000 to 24,000 of them by day 21
+* **Fleets grow without limit.** Ships have no upkeep, and structures stop at level 10, so sooner or later all output becomes ships: 10,000 to 24,000 of them by day 21
   for the leaders. Battles stay correct at that size, but one more raider means nothing. A world meant to last longer than about two weeks wants upkeep, a cap per colony or an end.
 
 ## Changes
@@ -37,9 +37,17 @@ What did help was how the rivals play:
 | 37% of the map to one captain by day 7 (seed 1) | One spire at a time, only when room runs short, together with the rest of this table | 28% at most |
 | A beaten captain stuck at one colony for two weeks | A captain's last colony is not raided, and size alone never puts a realm out of reach | At least 3 colonies on day 21 |
 | Colonies full and idle for up to 26 h | Refineries first when fuel is short, a smaller fuel reserve | 1 h at most for rivals |
-| Dozens of refused launches in a realm short of fuel | Fuel is worked out before the order is given | THINKTIME |
+| Refused launches, each a slow exception, suspected of costing the most time | Fuel is worked out before the order is given | See Time below |
 
 These were made over several runs, not one at a time, so the last column belongs to all of them together.
+
+## Time
+
+The aim was about 2 ms for a think. Measured in processor time while other work was running on the machine, seeds averaged 2.6 to 2.9 ms in the ordinary (Debug) build and 2.0 to
+3.7 ms in Release, so **the aim is not reliably met**. Before launches were checked for fuel first, the Debug figure was 3.4 to 5.3 ms. The test only fails above 12 ms. The
+four runs go side by side and took 74 s of clock on that busy machine.
+
+Debug and Release runs of the same code gave identical tables, step for step.
 
 ## Tables
 
@@ -75,8 +83,8 @@ seed 1, five rivals
      House Tamber         5071    904    10      79     8   1320   738 246130
      Provost Ninefold     9536   1929    18      96    38   1370  1277 826869
      88 sites changed hands, 34 between captains; largest holding on day 7 28 %; command full at 0% of thinks
-     longest any colony sat full with empty queues 1 h; state 87 KB; at most 82 scheduled events; victory: none 
-     62253 steps, 7560 thinks averaging 2.92 ms of processor time; whole run 31.5 s of processor, 117.1 s of clock
+     longest any colony sat full with empty queues 1 h; state 88 KB; at most 82 scheduled events; victory: none 
+     62253 steps, 7560 thinks averaging 2.90 ms of processor time; whole run 31.8 s of processor, 73.9 s of clock
 seed 4242, five rivals
  day captain            col     cmd fuel%  ships  strike alloy/h stock%
    2 Magistrate Orlo      4     4/6   108     60     354    1266      6
@@ -107,7 +115,7 @@ seed 4242, five rivals
      Provost Ninefold     7513   1372    20     121    35   1378  1189 750732
      101 sites changed hands, 47 between captains; largest holding on day 7 23 %; command full at 0% of thinks
      longest any colony sat full with empty queues 0 h; state 88 KB; at most 83 scheduled events; victory: none 
-     57776 steps, 7560 thinks averaging 4.53 ms of processor time; whole run 49.0 s of processor, 88.9 s of clock
+     57777 steps, 7560 thinks averaging 2.83 ms of processor time; whole run 31.0 s of processor, 73.8 s of clock
 seed 77, five rivals
  day captain            col     cmd fuel%  ships  strike alloy/h stock%
    2 Magistrate Orlo      5     5/7   116     74     480    1404      6
@@ -137,8 +145,8 @@ seed 77, five rivals
      House Tamber         9082   1664    20     114    29   1384  1375 838351
      Provost Ninefold     8389   1712    15     109    32   1375  1236 699169
      87 sites changed hands, 33 between captains; largest holding on day 7 28 %; command full at 1% of thinks
-     longest any colony sat full with empty queues 1 h; state 91 KB; at most 86 scheduled events; victory: none 
-     47865 steps, 7560 thinks averaging 2.95 ms of processor time; whole run 31.9 s of processor, 113.4 s of clock
+     longest any colony sat full with empty queues 1 h; state 91 KB; at most 87 scheduled events; victory: none 
+     47865 steps, 7560 thinks averaging 2.81 ms of processor time; whole run 30.5 s of processor, 71.9 s of clock
 seed 9, one scripted person and four rivals
  day captain            col     cmd fuel%  ships  strike alloy/h stock%
    2 Ines                 2     2/7   100     15      94     450     13
@@ -168,6 +176,6 @@ seed 9, one scripted person and four rivals
      Dame Ysolde Kerr    10267   1878    18     192   103   1402  1393 985594
      House Tamber         7429   1450    13      73    25   1317  1130 539567
      73 sites changed hands, 19 between captains; largest holding on day 7 25 %; command full at 0% of thinks
-     longest any colony sat full with empty queues 8 h; state 84 KB; at most 94 scheduled events; victory: none 
-     64320 steps, 6048 thinks averaging 3.08 ms of processor time; whole run 30.6 s of processor, 110.4 s of clock
+     longest any colony sat full with empty queues 8 h; state 85 KB; at most 95 scheduled events; victory: none 
+     64321 steps, 6048 thinks averaging 2.61 ms of processor time; whole run 25.8 s of processor, 69.2 s of clock
 ```
