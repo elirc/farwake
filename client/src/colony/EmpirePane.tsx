@@ -28,6 +28,7 @@ export function EmpirePane() {
         <p class="empire-sum">
           <span><b>{all.length}</b> {all.length === 1 ? 'colony' : 'colonies'}</span>
           <span><b>{me.commandUsed}</b> of <b>{me.commandCapacity}</b> command</span>
+          <span title="Every ship you own or have ordered needs a mooring; an anchor needs five. Shipyards provide them."><b>{num(me.mooringsUsed)}</b> of <b>{num(me.moorings)}</b> moorings</span>
           <span><b>{rate('alloyRate')}</b> alloy/h</span><span><b>{rate('propellantRate')}</b> propellant/h</span>
           {me.fuelPercent > 100 && <span>fuel costs <b>+{me.fuelPercent - 100}%</b></span>}
         </p>

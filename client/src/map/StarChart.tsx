@@ -82,7 +82,9 @@ function FleetMark({ fleet: f }: { fleet: Fleet }) {
 function ThreatMark({ threat: t }: { threat: Threat }) {
   return (
     <g data-e={`fleet-${t.fleetId}`} class={`threat-mark ${pointedFleet.value === t.fleetId ? 'pointed' : ''}`} onClick={() => select(t.targetId)}>
-      <g><path class="wedge" d="M15 0L-8-11.5L-3.5 0L-8 11.5Z" /><path class="echo" d="M-12-10.5L-8 0L-12 10.5M-17-8.5L-13.8 0L-17 8.5" /></g>
+      {t.originId ? <g><path class="wedge" d="M15 0L-8-11.5L-3.5 0L-8 11.5Z" /><path class="echo" d="M-12-10.5L-8 0L-12 10.5M-17-8.5L-13.8 0L-17 8.5" /></g>
+        // No course is known, so none is drawn: a signal over the moon, pointing nowhere.
+        : <g><path class="wedge" d="M0-13L13 0L0 13L-13 0Z" /><path class="query" d="M-3.4-3.2A3.5 3.5 0 1 1 1.4 .2Q0 .9 0 2.6M0 5.6V6" /></g>}
       <text class="eta"><Left to={t.arriveMs} /></text>
     </g>
   );

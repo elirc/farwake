@@ -54,7 +54,7 @@
 .fleet, .threat-mark { cursor: pointer; }
 .fleet .hull { fill: var(--ink-0); stroke: currentColor; stroke-width: 1.6; } .f-own { color: var(--own); } .f-ally { color: var(--ally); } .f-ally .hull { stroke-dasharray: 4 2.6; } .fleet.returning .hull { stroke-width: .9; } .fleet.pointed .hull { stroke-width: 3; }
 .eta { font: 600 12px var(--mono); fill: currentColor; paint-order: stroke; stroke: var(--halo); stroke-width: 4.5px; stroke-linejoin: round; }
-.threat-mark { color: var(--threat); } .wedge { fill: var(--threat); stroke: var(--ink-0); stroke-width: 1.4; } .echo { fill: none; stroke: var(--threat); stroke-width: 1.8; stroke-linecap: round; } .threat-mark.pointed .wedge { stroke: var(--paper); stroke-width: 2.4; }
+.threat-mark { color: var(--threat); } .wedge { fill: var(--threat); stroke: var(--ink-0); stroke-width: 1.4; } .echo { fill: none; stroke: var(--threat); stroke-width: 1.8; stroke-linecap: round; } .query { fill: none; stroke: var(--ink-0); stroke-width: 2; stroke-linecap: round; } .threat-mark.pointed .wedge { stroke: var(--paper); stroke-width: 2.4; }
 [data-z='0'] .fleet .eta, .eta[data-mute='1'] { display: none; }
 
 /* Parchment: another time, another page. */

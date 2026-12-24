@@ -294,9 +294,9 @@ export class ChartEngine {
     const k = this.k, spots: Record<string, [number, number, string, number, number]> = { right: [19, 4.5, 'start', 17, -9], left: [-19, 4.5, 'end', -85, -9], below: [0, 26, 'middle', -34, 14], above: [0, -17, 'middle', -34, -31] };
     const discs = marks.map((m) => ({ l: m.p.x * k - 11, r: m.p.x * k + 11, t: m.p.y * k - 11, b: m.p.y * k + 11 })), used: Rect[] = [];
     marks.forEach((m, n) => {
-      const tag = this.els.get(m.key)!.lastElementChild as SVGElement, last = tag.dataset.side;
+      const tag = this.els.get(m.key)!.lastElementChild as SVGElement, last = tag.dataset.side === 'left' || tag.dataset.side === 'right' ? (m.first === 'below' ? undefined : tag.dataset.side) : tag.dataset.side;
       const box = (s: string): Rect => { const [, , , l, t] = spots[s], x = m.p.x * k + l, y = m.p.y * k + t; return { l: x, r: x + 68, t: y, b: y + 17 }; };
-      const order = [...new Set([...(last ? [last] : []), m.first, 'right', 'left', 'below', 'above'])];
+      const order = [...new Set([m.first, ...(last ? [last] : []), ...(m.first === 'below' ? ['above', 'right', 'left'] : ['right', 'left', 'below', 'above'])])];
       const side = order.find((s) => { const b = box(s); return !used.some((u) => hit(b, u)) && !this.names.some((u) => hit(b, u)) && !discs.some((u, i) => i !== n && hit(b, u)); });
       const mute = side ? '' : '1';
       if (tag.dataset.mute !== mute) tag.dataset.mute = mute;
@@ -306,16 +306,24 @@ export class ChartEngine {
     });
   }
 
+  /** Where the nth fleet of unknown origin is marked: above its moon, in whichever upper direction is clear of the lanes. */
+  private over(to: Point, n: number): Point {
+    const out = Math.atan2(to.y, to.x), lanes = [out + Math.PI / 2, out - Math.PI / 2, ...(Math.abs(Math.sin(2 * out)) < 0.2 ? [out, out + Math.PI] : [])];
+    const clear = (a: number) => Math.min(...lanes.map((l) => Math.acos(clamp(Math.cos(a - l), -1, 1))));
+    const up = [-Math.PI / 2, -Math.PI / 4, (-3 * Math.PI) / 4].reduce((a, b) => (clear(b) > clear(a) + 0.01 ? b : a)), far = (27 * this.glyph + 18 + n * 28) / this.k;
+    return { x: to.x + Math.cos(up) * far, y: to.y + Math.sin(up) * far };
+  }
+
   private drawFleets() {
     if (forecastAt.value) return;
     const now = worldNow(), k = this.k, marks: { key: string; p: Point; first: string }[] = [], put: Point[] = [], inv = 1 / k, near = 27 * this.glyph;
-    const set = (key: string, p: Point, deg: number, flip: boolean) => {
+    const set = (key: string, p: Point, deg: number, flip: boolean, first?: string) => {
       const e = this.els.get(key);
       if (!e) return;
       e.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${inv.toFixed(4)})`);
       (e.firstElementChild as SVGElement).setAttribute('transform', `rotate(${deg.toFixed(1)})`);
       // Along a level lane the clock hangs below; otherwise it sits on the outer side.
-      marks.push({ key, p, first: Math.abs(Math.cos((deg * Math.PI) / 180)) > 0.72 ? 'below' : flip ? 'left' : 'right' });
+      marks.push({ key, p, first: first ?? (Math.abs(Math.cos((deg * Math.PI) / 180)) > 0.72 ? 'below' : flip ? 'left' : 'right') });
     };
     for (const f of this.fleets) {
       const ids = f.path.map((i) => this.places.get(i)!).filter(Boolean);
@@ -345,7 +353,12 @@ export class ChartEngine {
       if (!to) continue;
       const n = fan.get(t.targetId) ?? 0;
       fan.set(t.targetId, n + 1);
-      const base = src ? this.along(to, src, 0.12) : { x: to.x * 1.1, y: to.y * 1.1 };
+      if (!src) {
+        const q = this.over(to, n);
+        set(`fleet-${t.fleetId}`, q, 0, false, q.x < to.x - 1 ? 'left' : 'right');
+        continue;
+      }
+      const base = this.along(to, src, 0.12);
       const ang = Math.atan2(base.y - to.y, base.x - to.x) + ((n % 2 ? 1 : -1) * Math.ceil(n / 2) * Math.PI) / 5.5;
       const d = (near + 13 + clamp((t.arriveMs - now) / 3_600_000, 0, 1) * 62) / k;
       set(`fleet-${t.fleetId}`, { x: to.x + Math.cos(ang) * d, y: to.y + Math.sin(ang) * d }, (ang * 180) / Math.PI + 180, to.x < 0);
@@ -361,6 +374,12 @@ export class ChartEngine {
     taken.push({ l: -72 * k, r: 72 * k, t: -72 * k, b: 72 * k });
     const px = (p: Point) => ({ x: p.x * k, y: p.y * k });
     for (const [id, p] of this.places) { const q = px(p), r = this.meta.get(id)!.wide ? body : 13 * this.glyph; taken.push({ l: q.x - r, r: q.x + r, t: q.y - r, b: q.y + r }); }
+    const over = new Map<string, number>();
+    if (!forecastAt.value) for (const t of this.threats) {
+      const to = this.places.get(t.targetId), n = over.get(t.targetId) ?? 0;
+      over.set(t.targetId, n + 1);
+      if (to && !t.originId) { const q = px(this.over(to, n)); taken.push({ l: q.x - 13, r: q.x + 13, t: q.y - 13, b: q.y + 13 }); }
+    }
     for (const e of this.bridges) {
       const q = px(polar(Number(e.dataset.slot), Number(e.dataset.r))), side = Number(e.dataset.slot) % 10 === 0, w = widthOf(e.textContent ?? '', "500 12.5px 'Alegreya Sans'") + 4;
       taken.push(side ? { l: q.x - 8, r: q.x + 13 + w, t: q.y - 9, b: q.y + 9 } : { l: q.x - w / 2, r: q.x + w / 2, t: q.y - 24, b: q.y + 8 });

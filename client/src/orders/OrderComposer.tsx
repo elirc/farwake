@@ -9,7 +9,7 @@ import { relationTo, ShipGlyph, SiteGlyph } from '../map/glyphs';
 import { hopsFrom } from '../map/orbit';
 import { preview, recentForecast } from '../map/state';
 import { Pane } from '../ui/bits';
-import { canDo, missionBlurb, missions, sensible } from './missions';
+import { canDo, missing, missionBlurb, missions, sensible } from './missions';
 import { Opposition } from './Opposition';
 import { LeaveOrWait } from './LeaveOrWait';
 import './orders.css';
@@ -35,7 +35,7 @@ function Composer({ d }: { d: OrderDraft }) {
   const [fleet, setFleet] = useState<Counts>((): Counts => (mission === 'scout' && origin?.colony?.garrison.scout ? { scout: 1 } : {}));
   const [cargo, setCargo] = useState({ alloy: 0, propellant: 0 });
   const [res, setRes] = useState<{ key: string; q?: Quote; error?: ApiError } | null>(null);
-  const [route, setRoute] = useState<{ laneKey: string; path: string[] } | null>(null);
+  const [route, setRoute] = useState<{ laneKey: string; path: string[]; key: string; fuel: number; travel: number } | null>(null);
   const [ahead, setAhead] = useState<Forecast | null>(null);
   const [busy, setBusy] = useState(false), [asked, setAsked] = useState<Mission | null>(null);
   // Did the player come here straight from a forecast? Then say how the present differs.
@@ -43,13 +43,13 @@ function Composer({ d }: { d: OrderDraft }) {
 
   const garrison = origin?.colony?.garrison ?? {}, chosenShips = Object.fromEntries(Object.entries(fleet).filter(([, n]) => n > 0));
   const body = { originId: origin?.id, targetId: target.id, mission, side: mission === 'reinforce' ? side : 'owner', ships: chosenShips, cargo: mission === 'supply' ? cargo : undefined, sosId: d.sosId };
-  const key = JSON.stringify(body), empty = !total(chosenShips), beat = Math.floor(t / (20_000 * (snapshot.value?.speed ?? 1)));
+  const key = JSON.stringify(body), empty = !total(chosenShips), lacks = origin ? missing(mission, chosenShips, cargo, origin) : null, beat = Math.floor(t / (20_000 * (snapshot.value?.speed ?? 1)));
 
   // Live quote. Only the newest answer counts.
   const seq = useRef(0);
   useEffect(() => {
     const n = ++seq.current;
-    if (empty || !origin) { setRes(null); return; }
+    if (lacks || !origin) { setRes(null); return; }
     const timer = setTimeout(() => {
       post<Quote>(worldPath('/quote'), body).then((q) => { if (n === seq.current) setRes({ key, q }); }, (error) => { if (n === seq.current) setRes({ key, error }); });
     }, res?.key === key ? 0 : 160);
@@ -57,10 +57,13 @@ function Composer({ d }: { d: OrderDraft }) {
   }, [key, v.version, v.orbit.laneKey, beat]);
   const fresh = res?.key === key, q = res?.q;
 
-  // The route the player has actually seen. A turn of the rings needs a new yes.
+  // The route the player has actually seen. When the rings turn it is quoted again, and only a different trip needs a new yes.
   useEffect(() => { setRoute(null); }, [origin?.id]);
-  useEffect(() => { if (fresh && q && (!route || route.laneKey === q.laneKey)) { if (route?.path.join() !== q.path.join()) setRoute({ laneKey: q.laneKey, path: q.path }); } }, [res, route]);
-  const turned = !!route && ((q && fresh && q.laneKey !== route.laneKey) || v.orbit.laneKey !== route.laneKey);
+  const seen = (x: Quote) => ({ laneKey: x.laneKey, path: x.path, key, fuel: x.fuel, travel: x.arriveMs - x.departMs });
+  // Fuel and time are compared for the same order only: changing the ships changes them too.
+  const differs = !!route && !!q && fresh && (route.path.join() !== q.path.join() || (route.key === key && (route.fuel !== q.fuel || route.travel !== q.arriveMs - q.departMs)));
+  const turned = differs && q!.laneKey !== route!.laneKey, settling = !!q && fresh && q.laneKey !== v.orbit.laneKey;
+  useEffect(() => { if (fresh && q && !turned && (!route || differs || route.laneKey !== q.laneKey || route.key !== key)) setRoute(seen(q)); }, [res, route, key]);
 
   const path = fresh && q ? q.path.join() : '';
   useEffect(() => { preview.value = path ? path.split(',') : null; return () => { preview.value = null; }; }, [path]);
@@ -90,7 +93,7 @@ function Composer({ d }: { d: OrderDraft }) {
   };
 
   const travel = q ? q.arriveMs - q.departMs : 0, arrive = t + travel, future = forecastAt.value, speed = snapshot.value!.speed;
-  const ready = fresh && !!q && !!route && !turned && future == null && !busy;
+  const ready = fresh && !!q && route?.laneKey === q.laneKey && !turned && !settling && future == null && !busy;
   const hopsNow = hopsFrom(origin.id, t).get(target.id)!, hopsThen = glimpse != null ? hopsFrom(origin.id, glimpse).get(target.id)! : 0;
   const slowest = q && Object.keys(chosenShips).find((k) => r.ships[k].minutesPerHop === q.minutesPerHop);
   const sos = d.sosId ? v.alliance?.sos.find((x) => x.id === d.sosId) : undefined;
@@ -102,8 +105,9 @@ function Composer({ d }: { d: OrderDraft }) {
     <div class="oc-foot">
       {future != null ? <><p class="threat">The chart shows {clockTime(future)}, not the present. Orders always leave now.</p><button onClick={() => { forecastAt.value = null; }}>Back to now</button></>
         : turned ? <p class="threat">The rings turned. Check the new route above and confirm it.</p>
-        : empty ? <p class="dim">Choose ships to see the route, the fuel and the time.</p>
+        : lacks ? <p class="dim" data-lacks>{lacks}</p>
         : res?.error && fresh ? <p class="foe" role="alert">{res.error.message}</p>
+        : settling ? <p class="dim">The rings just turned. Checking your route…</p>
         : q ? <p>Leaves now, {hopText(q.hops)}, lands <At at={arrive} />.</p>
         : <p class="dim">Working out the route…</p>}
       <button class="primary" data-action="launch" disabled={!ready} onClick={launch}>{q && fresh && !turned ? `Launch now, ${hopText(q.hops)}` : 'Launch'}</button>
@@ -112,14 +116,14 @@ function Composer({ d }: { d: OrderDraft }) {
 
   return (
     <Pane title={`${missionNames[mission]}: ${target.name}`} label="Order" side="right" tall onClose={close} footer={footer}>
-      <div class={`oc ${fresh || empty ? '' : 'stale'}`}>
+      <div class={`oc ${fresh || lacks ? '' : 'stale'}`}>
         {glimpse != null && (
           <p class="oc-note" role="alert"><strong>That was a forecast.</strong> At {clockTime(glimpse)} this trip {hopsThen === hopsNow ? `would be ${hopText(hopsThen)}, the same as now` : <>would be {hopText(hopsThen)}. Leaving now it is <strong>{hopText(hopsNow)}</strong></>}. This order leaves now, and nothing is launched for you later.</p>
         )}
         {turned && (
           <div class="oc-note" role="alert">
-            <p><strong>The rings turned while you were planning.</strong> Your route was {hopText(route!.path.length - 1)}: {route!.path.map(siteName).join(', ')}. {q && fresh && q.laneKey !== route!.laneKey ? <>Now it is {hopText(q.hops)}: {q.path.map(siteName).join(', ')}, landing <At at={arrive} />.</> : 'Finding the new one…'}</p>
-            <button data-action="confirm-route" disabled={!q || !fresh || q.laneKey === route!.laneKey} onClick={() => setRoute({ laneKey: q!.laneKey, path: q!.path })}>Use the new route</button>
+            <p><strong>The rings turned while you were planning.</strong> Your route was {hopText(route!.path.length - 1)}: {route!.path.map(siteName).join(', ')}. Now it is {hopText(q!.hops)}: {q!.path.map(siteName).join(', ')}, landing <At at={arrive} /> for {num(q!.fuel)} propellant.</p>
+            <button data-action="confirm-route" onClick={() => setRoute(seen(q!))}>Use the new route</button>
           </div>
         )}
         {sos && <p class="ally">Answering {playerName(sos.byId)}'s call for help. {empty || !q ? `Help is needed by ${clockTime(sos.deadlineMs)}, in ${span(sos.deadlineMs - t)}.` : arrive <= sos.deadlineMs ? `You land ${span(sos.deadlineMs - arrive)} before the deadline.` : <strong class="foe">You land {span(arrive - sos.deadlineMs)} after the deadline.</strong>}</p>}

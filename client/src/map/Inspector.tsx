@@ -78,7 +78,7 @@ function Occupied({ site: s }: { site: Site }) {
   );
 }
 function Withdraw({ fleets }: { fleets: Fleet[] }) {
-  return <>{fleets.map((f) => <Recall key={f.id} fleet={f} />)}</>;
+  return <>{fleets.map((f) => <Recall key={f.id} fleet={f} named={fleets.length > 1} />)}</>;
 }
 
 function Threats({ site: s }: { site: Site }) {

@@ -50,7 +50,7 @@ export function blockOf(c: Colony, o: Pick<Upgrade | YardOption, 'alloy' | 'prop
   return short.length ? { text: `Short of ${short.join(' and ')}`, waitMs } : null;
 }
 export const affordable = (c: Colony, o: YardOption) =>
-  Math.max(0, Math.min(balance().maxShipBatch, ...kinds.filter((k) => o[k] > 0).map((k) => Math.floor(Math.floor(levelOf(c, k).have) / o[k]))));
+  Math.max(0, Math.min(balance().maxShipBatch, o.room, ...kinds.filter((k) => o[k] > 0).map((k) => Math.floor(Math.floor(levelOf(c, k).have) / o[k]))));
 
 export const sumOf = (c: Counts, stat: 'strike' | 'guard' | 'hold') => Object.entries(c).reduce((t, [k, n]) => t + n * (rules.value!.ships[k]?.[stat] ?? 0), 0);
 

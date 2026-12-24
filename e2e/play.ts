@@ -33,6 +33,12 @@ export async function clock(page: Page, action: 'next' | 'hour' | 'pause' | 'res
   await openWorldPane(page);
   await page.getByRole('button', { name: { next: 'To next event', hour: 'Skip an hour', pause: 'Pause', resume: 'Resume' }[action], exact: true }).click();
 }
+/** Puts a hand-made sandbox back to its opening moment, as the host can. */
+export async function restore(page: Page) {
+  await openWorldPane(page);
+  await page.getByRole('button', { name: 'Restore the opening position' }).click();
+  await page.getByRole('button', { name: 'Restore it' }).click();
+}
 /** Invites someone into a named seat through the World panel and returns the link's path. */
 export async function invite(page: Page, seat: string) {
   await openWorldPane(page);

@@ -76,6 +76,7 @@ export function HelpPane() {
           <h3>Winning</h3>
           <p>Each ring has one relay: {v.sites.filter((x) => x.relay).map((x, i) => <>{i > 0 && ', '}<button class="link" onClick={() => select(x.id)}>{x.name}</button></>)}. Hold all three for {r.victoryHours} hours, alone or as an alliance. The count stops while any of them is occupied, and starts again if they change hands. The world goes on after a victory.</p>
           <p>A command spire decides how many colonies you can govern. Beyond {r.freeColonies}, each one makes all your fuel {r.fuelPercentPerExtraColony}% dearer.</p>
+          <p>Shipyards provide moorings. Every ship you own or order needs one, and an anchor needs five.</p>
         </section>
       </div>
     </Pane>

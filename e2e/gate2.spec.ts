@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTo, launch, pick } from './play';
+import { advanceTo, launch, pick, restore } from './play';
 import { person, Server, siteOf, snapshot } from './server';
 
 const HOUR = 3_600_000, MIN = 60_000, START = 17_400_000; // 04:50
@@ -25,8 +25,7 @@ test('gate 2: run an empire through the interface', async ({ browser }) => {
     await expect(ansa.locator('.game')).toBeVisible();
     await ansa.getByRole('button', { name: /^World/ }).click();
     await ansa.getByRole('button', { name: 'Pause', exact: true }).click();
-    await ansa.getByRole('button', { name: 'Restore the opening position' }).click();
-    await ansa.getByRole('button', { name: 'Restore it' }).click();
+    await restore(ansa);
     await expect.poll(async () => (await snapshot(ansa)).view.nowMs).toBe(START);
 
     await test.step('production: a mine is queued, paid for once, and raises the rate when it is done', async () => {

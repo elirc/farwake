@@ -41,10 +41,12 @@ export function Harbour() {
         <div class="two">
           <section class="stack">
             <h2>Learn in a fast sandbox</h2>
-            <p>A private world of your own at 60 times speed. Capture a defended colony from a rival in about ten minutes, then launch from it.</p>
+            <p>A private world of your own at 60 times speed. Capture a defended colony from a rival in under fifteen minutes, then launch from it.</p>
             <button class={worlds?.length ? '' : 'primary'} disabled={busy} onClick={() => start('/api/sandboxes', { fixture: 'first-wake', callSign: user.value })}>Start the guided sandbox</button>
             <p class="dim">Or set up a three-captain skirmish and invite two friends into the other seats.</p>
             <button disabled={busy} onClick={() => start('/api/sandboxes', { fixture: 'cinder-crossing', callSign: user.value })}>Start Cinder Crossing</button>
+            <p class="dim">Or take over an established empire against three rivals, with an empty seat beside you for an ally.</p>
+            <button disabled={busy} onClick={() => start('/api/sandboxes', { fixture: 'long-frontier', callSign: user.value })}>Start Long Frontier</button>
           </section>
           <form class="stack" onSubmit={create}>
             <h2>Found an ordinary world</h2>

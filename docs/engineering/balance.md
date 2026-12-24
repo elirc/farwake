@@ -29,7 +29,7 @@ brought its own spire, so conquest paid for its own command: rivals were held ba
 
 | | Before | After |
 |---|---|---|
-| Ships a leader has on day 21 | 10,000 to 25,000 | 1,700 to 2,500 |
+| Ships a leader has on day 21 | 10,000 to 25,000 | about 1,650 to 2,550 |
 | Rivals held back by command | 0 to 1% of thinks | 3 to 4% |
 | Largest holding on day 7 | 23 to 28% | 23 to 30% |
 
@@ -59,11 +59,10 @@ These were made over several runs, not one at a time, so the last column belongs
 
 ## Time
 
-The aim was about 2 ms for a think. Measured in processor time while other work was running on the machine, seeds averaged 2.6 to 2.9 ms in the ordinary (Debug) build and 2.0 to
-3.7 ms in Release, so **the aim is not reliably met**. Before launches were checked for fuel first, the Debug figure was 3.4 to 5.3 ms. The test only fails above 12 ms. The
-four runs go side by side and took 74 s of clock on that busy machine.
+The aim was about 2 ms for a think. In processor time in the ordinary (Debug) build, with other work running on the machine, seeds now average 2.0 to 2.2 ms; the test only fails above 12 ms.
+Before moorings, with far larger fleets, it was 2.6 to 2.9 ms. The four runs go side by side and take about 25 to 35 s of clock.
 
-Debug and Release runs of the same code gave identical tables, step for step.
+Before moorings, Debug and Release runs of the same code gave identical tables, step for step.
 
 ## Tables
 

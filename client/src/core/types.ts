@@ -8,7 +8,7 @@ export type FleetState = 'outbound' | 'returning' | 'support' | 'occupying' | 'r
 export interface Me {
   id: string; name: string; colour: number; homeId: string; allianceId?: string; protectedUntilMs: number; restStartHour?: number;
   pendingRestStartHour?: number; pendingRestFromMs?: number; allianceBarredUntilMs: number; seenMs: number; guideStep: number;
-  commandUsed: number; commandCapacity: number; fuelPercent: number;
+  commandUsed: number; commandCapacity: number; fuelPercent: number; mooringsUsed: number; moorings: number;
 }
 export interface PlayerView { id: string; name: string; colour: number; allianceId?: string; allianceTag?: string; rival: boolean; vacant: boolean; protected: boolean; colonies: number; restStartHour?: number }
 export interface Fleet {
@@ -23,7 +23,7 @@ export interface Intel { atMs: number; byId: string; ownerId?: string; ships: Co
 export interface BuildItem { id: string; structure: string; toLevel: number; remainingMs: number; dueMs?: number }
 export interface ShipItem { id: string; ship: string; count: number; remainingMs: number; dueMs?: number }
 export interface Upgrade { structure: string; level: number; nextLevel: number; alloy: number; propellant: number; ms: number; before: string; after: string; blocked?: string }
-export interface YardOption { ship: string; alloy: number; propellant: number; ms: number; blocked?: string }
+export interface YardOption { ship: string; alloy: number; propellant: number; ms: number; /** How many more the empire has moorings for. */ room: number; blocked?: string }
 export interface Colony {
   alloy: number; propellant: number; alloyRate: number; propellantRate: number; cap: number; reserve: number; levels: Counts; garrison: Counts;
   builds: BuildItem[]; yard: ShipItem[]; guard: number; guardPercent: number; sensorMinutes: number; unrestUntilMs?: number; graceUntilMs?: number;
@@ -51,7 +51,7 @@ export interface View {
 }
 export interface Snapshot { worldId: string; speed: number; paused: boolean; host: boolean; fixture?: string; serverMs: number; view: View }
 
-export interface ShipSpec { alloy: number; propellant: number; minutes: number; strike: number; guard: number; hold: number; fuelPerHop: number; minutesPerHop: number; shipyard: number }
+export interface ShipSpec { alloy: number; propellant: number; minutes: number; strike: number; guard: number; hold: number; fuelPerHop: number; minutesPerHop: number; shipyard: number; moorings: number }
 export interface TraitSpec { label: string; blurb: string }
 export interface Rules {
   version: number; ringStride: number; ringPeriodsHours: number[]; ships: Record<string, ShipSpec>; traits: Record<string, TraitSpec>; maxLevel: number; maxQueue: number;

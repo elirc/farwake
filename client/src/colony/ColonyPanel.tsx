@@ -214,7 +214,8 @@ function ShipLine({ site, y }: { site: Site; y: YardOption }) {
 function Several({ site, y, can }: { site: Site; y: YardOption; can: number }) {
   const c = site.colony!, spec = rules.value!.ships[y.ship], top = balance().maxShipBatch, n = many.value!.n, id = useId();
   const set = (x: number) => { many.value = { key: many.value!.key, n: Math.max(1, Math.min(top, Math.floor(x) || 1)) }; };
-  const block = blockOf(c, y, n);
+  const room = y.room;
+  const block = n > room ? { text: `Your colonies have moorings for ${room} more ${name(y.ship, room)}. Raise a shipyard, or take another colony.` } : blockOf(c, y, n);
   const brings = [spec.strike && `${n * spec.strike} strike`, spec.guard && `${n * spec.guard} guard`, spec.hold && `${num(n * spec.hold)} hold`].filter(Boolean).join(', ');
   return (
     <form class="several" onSubmit={async (e) => { e.preventDefault(); if (!block && (await order('ship.enqueue', { siteId: site.id, ship: y.ship, count: n })).ok) many.value = null; }}>

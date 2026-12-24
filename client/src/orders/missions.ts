@@ -1,5 +1,5 @@
 // Which orders make sense for a target, and why the others do not. A courtesy to the player: the server has the last word.
-import { playerName } from '../core/format';
+import { num, playerName, total } from '../core/format';
 import { myColonies, players, view } from '../core/store';
 import type { Counts, Mission, Side, Site } from '../core/types';
 import { rules } from '../core/store';
@@ -30,6 +30,20 @@ export function canDo(m: Mission, s: Site): { why?: string } {
 export function sensible(s: Site): { mission: Mission; side: Side } {
   if (s.occupation && relationTo(s.occupation.occupierId) !== 'foe') return { mission: 'reinforce', side: 'occupier' };
   return { mission: s.access !== 'none' ? 'reinforce' : (['conquest', 'raid', 'scout'] as Mission[]).find((m) => !canDo(m, s).why) ?? 'scout', side: 'owner' };
+}
+
+/** What an order still needs before it is worth asking the server about, or null. */
+export function missing(m: Mission, c: Counts, cargo: { alloy: number; propellant: number }, origin: Site): string | null {
+  if (!total(c)) return 'Choose ships to see the route, the fuel and the time.';
+  if (m === 'conquest' && !c.anchor) return 'Conquest needs an anchor. Add one to see the route.';
+  if (m === 'raid' && !strikeOf(c)) return 'This fleet cannot fight. Add raiders or interceptors.';
+  if (m !== 'supply') return null;
+  const load = cargo.alloy + cargo.propellant, hold = Object.entries(c).reduce((n, [k, x]) => n + (rules.value!.ships[k]?.hold ?? 0) * x, 0);
+  if (!hold) return 'These ships carry nothing. Add haulers or raiders.';
+  if (!load) return 'Load some cargo to see the route, the fuel and the time.';
+  if (load > hold) return `These ships can carry ${num(hold)}. Take less, or send more haulers.`;
+  for (const k of ['alloy', 'propellant'] as const) if (cargo[k] > origin.colony![k]) return `${origin.name} has only ${num(origin.colony![k])} ${k}.`;
+  return null;
 }
 
 export const strikeOf = (c: Counts) => Object.entries(c).reduce((n, [k, x]) => n + (rules.value!.ships[k]?.strike ?? 0) * x, 0);

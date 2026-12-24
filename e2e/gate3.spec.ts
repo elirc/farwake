@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTo, buildShip, clock, invite, join, launch, pick } from './play';
+import { advanceTo, buildShip, clock, invite, join, launch, pick, restore } from './play';
 import { person, Server, siteOf, snapshot } from './server';
 
 const reports = (page: Page, kind: string) => page.evaluate(async ([id, kind]) =>
@@ -28,8 +28,7 @@ test('gate 3: an ally five minutes early changes history, across a power cut', a
     const corvane = await person(browser, server, 'corvane');
     await join(corvane, toCorvane);
     // The clock ran for a few seconds before the pause. Return to exactly 04:50.
-    await ansa.getByRole('button', { name: 'Restore the opening position' }).click();
-    await ansa.getByRole('button', { name: 'Restore it' }).click();
+    await restore(ansa);
     await expect.poll(async () => (await snapshot(ansa)).view.nowMs).toBe(17_400_000);
     const [a, b, c] = [(await snapshot(ansa)).view.me.id, (await snapshot(brel)).view.me.id, (await snapshot(corvane)).view.me.id];
     expect(new Set([a, b, c]).size).toBe(3);
@@ -46,8 +45,7 @@ test('gate 3: an ally five minutes early changes history, across a power cut', a
     });
 
     await test.step('restore the same fixture', async () => {
-      await ansa.getByRole('button', { name: 'Restore the opening position' }).click();
-      await ansa.getByRole('button', { name: 'Restore it' }).click();
+      await restore(ansa);
       await expect.poll(async () => (await snapshot(ansa)).view.nowMs).toBe(17_400_000);
     });
 
